@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AppModule }    from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/prisma.service';
 
@@ -16,6 +16,7 @@ describe('Requests API (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
     await app.init();
 
@@ -26,7 +27,7 @@ describe('Requests API (integration)', () => {
       .post('/api/auth/register')
       .send({
         email: 'sender@test.com',
-        password: 'Test1234!',
+        password: 'Test1234',
         fullName: 'Test Sender',
         phone: '+9876543210'
       });
@@ -396,7 +397,7 @@ describe('Requests API (integration)', () => {
         .post('/api/auth/register')
         .send({
           email: 'traveler-match@test.com',
-          password: 'Test1234!',
+          password: 'Test1234',
           fullName: 'Test Traveler',
           phone: '+1111111111'
         });

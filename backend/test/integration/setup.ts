@@ -18,8 +18,7 @@ export default async function globalSetup() {
     console.log('\nRunning database migrations...');
     execSync('npx prisma migrate deploy', {
       env: process.env,
-      stdio: 'inherit',
-      cwd: process.cwd() + '/backend'
+      stdio: 'inherit'
     });
 
     console.log('\n✅ Integration test environment ready!\n');

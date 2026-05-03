@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --color-background: oklch(100% 0 0);
+  --color-foreground: oklch(28.35% 0.03753 265.75);
+  --color-card: oklch(100% 0 0);
+  --color-card-foreground: oklch(28.35% 0.03753 265.75);
+  --color-popover: oklch(100% 0 0);
+  --color-popover-foreground: oklch(28.35% 0.03753 265.75);
+  --color-primary-50: oklch(97.3% 0.04 264.05);
+  --color-primary-100: oklch(94.2% 0.09 264.05);
+  --color-primary-200: oklch(88.9% 0.15 264.05);
+  --color-primary-300: oklch(82.7% 0.21 264.05);
+  --color-primary-400: oklch(72.2% 0.22 264.05);
+  --color-primary-500: oklch(63.93% 0.24679 264.05);
+  --color-primary-600: oklch(55.2% 0.25 263.8);
+  --color-primary-700: oklch(46.7% 0.24 263.5);
+  --color-primary-800: oklch(40.1% 0.2 263.2);
+  --color-primary-900: oklch(35.8% 0.17 263);
+  --color-primary: oklch(55.2% 0.25 263.8);
+  --color-primary-foreground: oklch(98.04% 0.00424 264.53);
+  --color-secondary: oklch(96.48% 0.00523 264.53);
+  --color-secondary-foreground: oklch(35.49% 0.04057 265.75);
+  --color-muted: oklch(96.48% 0.00523 264.53);
+  --color-muted-foreground: oklch(63.96% 0.01705 265.75);
+  --color-accent: oklch(96.48% 0.00523 264.53);
+  --color-accent-foreground: oklch(35.49% 0.04057 265.75);
+  --color-destructive: oklch(68.75% 0.20529 29.23);
+  --color-destructive-foreground: oklch(98.04% 0.00424 264.53);
+  --color-border: oklch(90.37% 0.01091 264.53);
+  --color-input: oklch(90.37% 0.01091 264.53);
+  --color-ring: oklch(63.93% 0.24679 264.05);
+  --radius: 0.5rem;
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.animate-slide-in {
+  animation: slide-in 0.3s ease-out;
+}
+
+/* Glassmorphism Utilities */
+.glass {
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.glass-header {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Gradient backgrounds */
+.bg-gradient-primary {
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+}
+
+.bg-gradient-warm {
+  background: linear-gradient(135deg, #fbbf24 0%, #f97316 100%);
+}
+
+.bg-gradient-cool {
+  background: linear-gradient(135deg, #06b6d4 0%, #2563eb 100%);
+}
+
+/* Smooth scroll */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Stagger animation helper */
+.animate-stagger-1 { animation-delay: 0.1s; }
+.animate-stagger-2 { animation-delay: 0.2s; }
+.animate-stagger-3 { animation-delay: 0.3s; }
+.animate-stagger-4 { animation-delay: 0.4s; }
+.animate-stagger-5 { animation-delay: 0.5s; }

@@ -1,0 +1,165 @@
+version: "3.9"
+
+services:
+  # ===== Database Services =====
+  postgres:
+    image: postgres:16-alpine
+    container_name: carrylink_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: carrylink
+      POSTGRES_USER: carrylink
+      POSTGRES_PASSWORD: carrylink_secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carrylink"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - carrylink
+
+  redis:
+    image: redis:7-alpine
+    container_name: carrylink_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - carrylink
+
+  # ===== Mailpit (Local Email Testing) =====
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: carrylink_mailpit
+    restart: unless-stopped
+    ports:
+      - "8026:8025"  # Web UI
+      - "1026:1025"  # SMTP server
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_DATABASE: /data/mailpit.db
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    volumes:
+      - mailpit_data:/data
+    networks:
+      - carrylink
+
+  # ===== Backend API =====
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: carrylink_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://carrylink:carrylink_secret@postgres:5432/carrylink?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: dev-jwt-secret-change-in-production
+      JWT_REFRESH_SECRET: dev-refresh-secret-change-in-production
+      JWT_EXPIRES_IN: 15m
+      JWT_REFRESH_EXPIRES_IN: 7d
+      STRIPE_SECRET_KEY: sk_test_mock_key
+      STRIPE_WEBHOOK_SECRET: whsec_mock_secret
+      SENDGRID_API_KEY: SG.mock_key
+      SENDGRID_FROM_EMAIL: noreply@carryspace.com
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_FROM: noreply@carryspace.com
+      USE_MAILPIT: "true"
+      PORT: 3001
+      FRONTEND_URL: http://localhost:3000
+      REQUIRE_KYC: "false"
+      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY}
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3001/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - carrylink
+
+  # ===== Frontend Web App =====
+  frontend:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile.dev
+    container_name: carrylink_frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001/api
+      NEXT_PUBLIC_WS_URL: http://localhost:3001
+      NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+      - /app/.next
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - carrylink
+
+  # ===== Nginx Reverse Proxy (Optional - for production-like setup) =====
+  nginx:
+    image: nginx:alpine
+    container_name: carrylink_nginx
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - frontend
+    ports:
+      - "8080:80"
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - carrylink
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+  mailpit_data:
+    driver: local
+
+networks:
+  carrylink:
+    driver: bridge

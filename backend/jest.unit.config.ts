@@ -8,7 +8,7 @@ const config: Config = {
   collectCoverageFrom: ['**/*.(t|j)s'],
   coverageDirectory: '../coverage/unit',
   testEnvironment: 'node',
-  coverageThresholds: {
+  coverageThreshold: {
     global: { lines: 80, functions: 80 },
     // Critical paths — 100% required
     './modules/jobs/job-state-machine.ts':    { lines: 100, functions: 100 },

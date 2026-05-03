@@ -1,0 +1,25 @@
+version: "3.9"
+
+services:
+  postgres_test:
+    image: postgres:16-alpine
+    container_name: carrylink_postgres_test
+    environment:
+      POSTGRES_DB: carrylink_test
+      POSTGRES_USER: carrylink
+      POSTGRES_PASSWORD: carrylink_secret
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql/data    # in-memory, wiped between runs
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U carrylink"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  redis_test:
+    image: redis:7-alpine
+    container_name: carrylink_redis_test
+    ports:
+      - "6380:6379"

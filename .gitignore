@@ -1,0 +1,179 @@
+# ========================================
+# Dependencies & Node Modules
+# ========================================
+node_modules/
+.pnp
+.pnp.js
+backend/node_modules/
+apps/*/node_modules/
+packages/*/node_modules/
+
+# ========================================
+# Build Artifacts & Output
+# ========================================
+dist/
+build/
+.next/
+out/
+backend/dist/
+apps/web/.next/
+*.tsbuildinfo
+
+# NestJS specific
+backend/src/**/*.js
+backend/src/**/*.js.map
+backend/src/**/*.d.ts
+
+# Testing
+coverage/
+.nyc_output/
+
+# ========================================
+# Environment Variables
+# ========================================
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+.env*.local
+!.env.example
+
+# ========================================
+# IDE & Editor
+# ========================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+.vscode-insiders
+.history/
+.metals/
+.bloop/
+
+# ========================================
+# OS Files
+# ========================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+Desktop.ini
+.AppleDouble
+.LSOverride
+
+# ========================================
+# Logs
+# ========================================
+logs/
+log/
+*.log
+npm-debug.log*
+npm-error.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+pnpm-debug.log*
+
+# ========================================
+# Temporary & Cache Files
+# ========================================
+.cache/
+.temp/
+tmp/
+temp/
+*.pid
+*.seed
+*.pid.lock
+.cache
+.eslintcache
+.prettierignore
+
+# ========================================
+# Package Manager Lock Files (Optional)
+# ========================================
+# Uncomment if you want to ignore lock files (monorepos often check these in)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# ========================================
+# Database
+# ========================================
+*.db
+*.sqlite
+*.sqlite3
+prisma/dev.db
+prisma/dev.db-journal
+
+# ========================================
+# Docker & Container
+# ========================================
+.docker/
+docker-compose.override.yml
+
+# ========================================
+# Development Tools
+# ========================================
+.husky/
+.versionrc
+.commitlintrc
+.nvmrc.local
+
+# ========================================
+# IDE Specific
+# ========================================
+# VS Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# JetBrains IDEs
+.idea/
+.idea_modules/
+*.iml
+*.iws
+*.ipr
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+[._]*.s[a-v][a-z]
+[._]*.sw[a-p]
+[._]s[a-v][a-z]
+[._]sw[a-p]
+
+# ========================================
+# OS
+# ========================================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# ========================================
+# Miscellaneous
+# ========================================
+.env.*.local
+.versionrc
+.netlify
+.vercel
+.turbo
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz

@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import * as request from 'supertest';
+import request from 'supertest';
 import { AppModule }    from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/prisma.service';
 
@@ -16,6 +16,7 @@ describe('Trips API (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api');
     app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
     await app.init();
 
@@ -26,10 +27,14 @@ describe('Trips API (integration)', () => {
       .post('/api/auth/register')
       .send({
         email: 'traveler@test.com',
-        password: 'Test1234!',
+        password: 'Test1234',
         fullName: 'Test Traveler',
         phone: '+1234567890'
       });
+
+    if (!registerRes.body.accessToken) {
+      throw new Error(`Registration failed: ${JSON.stringify(registerRes.body)}`);
+    }
 
     travelerToken = registerRes.body.accessToken;
 
@@ -37,7 +42,12 @@ describe('Trips API (integration)', () => {
     const user = await prisma.user.findUnique({
       where: { email: 'traveler@test.com' }
     });
-    travelerId = user!.id;
+
+    if (!user) {
+      throw new Error('User not found after registration');
+    }
+
+    travelerId = user.id;
   });
 
   afterAll(async () => {

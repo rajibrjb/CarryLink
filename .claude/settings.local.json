@@ -1,0 +1,43 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls:*)",
+      "Bash(docker compose:*)",
+      "Bash(npx prisma migrate:*)",
+      "Bash(npm test:*)",
+      "Bash(npm install)",
+      "Bash(timeout 10 npm run start:dev)",
+      "Bash(npm run build:*)",
+      "Bash(chmod:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker-compose restart:*)",
+      "Bash(docker logs:*)",
+      "Bash(docker-compose up:*)",
+      "Bash(curl:*)",
+      "Bash(docker exec carrylink_frontend wget -O- -q http://backend:3001/api/health)",
+      "Bash(docker exec:*)",
+      "Bash(npm run test:*)",
+      "Bash(npm run test:integration:*)",
+      "Bash(find:*)",
+      "Bash(for file in test/integration/*.spec.ts)",
+      "Bash(do sed -i '' 's/import \\\\* as request from ''''supertest'''';/import request from ''''supertest'''';/' \"$file\")",
+      "Bash(done)",
+      "Bash(do sed -i '' 's/password: ''''Test1234!''''/password: ''''Test1234''''/g' \"$file\")",
+      "Bash(npm install:*)",
+      "Bash(xargs:*)",
+      "Bash(docker-compose exec:*)",
+      "Bash(docker-compose stop:*)",
+      "Bash(docker-compose start:*)",
+      "Bash(grep:*)",
+      "Bash(npx prisma generate:*)",
+      "Bash(npm outdated:*)",
+      "Bash(npm view:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(docker-compose down:*)",
+      "Bash(docker-compose logs:*)",
+      "Bash(docker-compose ps:*)",
+      "Bash(make test-integration:*)",
+      "Bash(make status:*)"
+    ]
+  }
+}

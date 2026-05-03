@@ -1,0 +1,259 @@
+'use client';
+
+import { useRef, useEffect, useState } from 'react';
+import { useLoadScript } from '@react-google-maps/api';
+import { Toast } from './toast';
+import { Country, City } from 'country-state-city';
+
+const libraries: ("places")[] = ["places"];
+
+interface PlacesAutocompleteProps {
+  label: string;
+  value: string;
+  onPlaceSelect: (place: {
+    city: string;
+    country: string;
+    formattedAddress: string;
+    lat?: number;
+    lng?: number;
+  }) => void;
+  placeholder?: string;
+  onManualInput?: (value: string) => void;
+}
+
+export function PlacesAutocomplete({
+  label,
+  value,
+  onPlaceSelect,
+  placeholder = "Search for a city...",
+  onManualInput,
+}: PlacesAutocompleteProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const autocompleteRef = useRef<google.maps.places.Autocomplete | null>(null);
+  const [inputValue, setInputValue] = useState(value);
+  const [showError, setShowError] = useState(false);
+  const [hasShownError, setHasShownError] = useState(false);
+
+  // State for fallback dropdown
+  const [selectedCountry, setSelectedCountry] = useState('');
+  const [selectedCity, setSelectedCity] = useState('');
+
+  const { isLoaded, loadError } = useLoadScript({
+    googleMapsApiKey: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '',
+    libraries,
+  });
+
+  useEffect(() => {
+    setInputValue(value);
+  }, [value]);
+
+  // Show error toast only once
+  useEffect(() => {
+    if (loadError && !hasShownError) {
+      setShowError(true);
+      setHasShownError(true);
+    }
+  }, [loadError, hasShownError]);
+
+  useEffect(() => {
+    if (!isLoaded || !inputRef.current || loadError) return;
+
+    try {
+      // Initialize autocomplete
+      autocompleteRef.current = new google.maps.places.Autocomplete(inputRef.current, {
+        types: ['(cities)'],
+        fields: ['address_components', 'formatted_address', 'geometry'],
+      });
+
+      // Add place changed listener
+      autocompleteRef.current.addListener('place_changed', () => {
+        const place = autocompleteRef.current?.getPlace();
+
+        if (place && place.address_components) {
+          let city = '';
+          let country = '';
+
+          // Extract city and country from address components
+          for (const component of place.address_components) {
+            const types = component.types;
+
+            if (types.includes('locality')) {
+              city = component.long_name;
+            } else if (types.includes('administrative_area_level_1') && !city) {
+              // Fallback to state/province if no locality
+              city = component.long_name;
+            }
+
+            if (types.includes('country')) {
+              country = component.long_name;
+            }
+          }
+
+          const lat = place.geometry?.location?.lat();
+          const lng = place.geometry?.location?.lng();
+
+          setInputValue(`${city}, ${country}`);
+
+          onPlaceSelect({
+            city,
+            country,
+            formattedAddress: place.formatted_address || '',
+            lat,
+            lng,
+          });
+        }
+      });
+    } catch (error) {
+      console.error('Error initializing Google Maps autocomplete:', error);
+      if (!hasShownError) {
+        setShowError(true);
+        setHasShownError(true);
+      }
+    }
+
+    return () => {
+      if (autocompleteRef.current) {
+        try {
+          google.maps.event.clearInstanceListeners(autocompleteRef.current);
+        } catch (error) {
+          console.error('Error cleaning up autocomplete:', error);
+        }
+      }
+    };
+  }, [isLoaded, onPlaceSelect, loadError, hasShownError]);
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newValue = e.target.value;
+    setInputValue(newValue);
+
+    // If autocomplete failed, allow manual input
+    if (loadError && onManualInput) {
+      onManualInput(newValue);
+    }
+  };
+
+  const handleCountryChange = (countryCode: string) => {
+    setSelectedCountry(countryCode);
+    setSelectedCity('');
+  };
+
+  const handleCityChange = (cityName: string) => {
+    setSelectedCity(cityName);
+    const countries = Country.getAllCountries();
+    const country = countries.find(c => c.isoCode === selectedCountry);
+    if (country && cityName) {
+      setInputValue(`${cityName}, ${country.name}`);
+      onPlaceSelect({
+        city: cityName,
+        country: country.name,
+        formattedAddress: `${cityName}, ${country.name}`,
+      });
+    }
+  };
+
+  // Fallback to country-state-city dropdown if Google Maps fails
+  if (loadError || (!isLoaded && hasShownError)) {
+    const countries = Country.getAllCountries();
+    const cities = selectedCountry
+      ? City.getCitiesOfCountry(selectedCountry)
+      : [];
+
+    return (
+      <>
+        {showError && (
+          <Toast
+            message="⚠️ Google Maps unavailable. Using country/city dropdown instead."
+            type="warning"
+            onClose={() => setShowError(false)}
+          />
+        )}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            {label}
+          </label>
+
+          <div className="grid grid-cols-2 gap-3">
+            {/* Country Dropdown */}
+            <select
+              value={selectedCountry}
+              onChange={(e) => handleCountryChange(e.target.value)}
+              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+            >
+              <option value="">Select Country</option>
+              {countries.map((country) => (
+                <option key={country.isoCode} value={country.isoCode}>
+                  {country.flag} {country.name}
+                </option>
+              ))}
+            </select>
+
+            {/* City Dropdown */}
+            <select
+              value={selectedCity}
+              onChange={(e) => handleCityChange(e.target.value)}
+              disabled={!selectedCountry}
+              className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+            >
+              <option value="">Select City</option>
+              {cities?.map((city) => (
+                <option key={city.name} value={city.name}>
+                  {city.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <p className="text-xs text-orange-600 mt-1">
+            ⚠️ Fallback mode - Select country first, then city
+          </p>
+        </div>
+      </>
+    );
+  }
+
+  // Loading state
+  if (!isLoaded) {
+    return (
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          {label}
+        </label>
+        <div className="w-full px-4 py-2.5 border border-gray-300 rounded-lg bg-gray-100">
+          <div className="flex items-center gap-2 text-gray-500">
+            <div className="w-4 h-4 border-2 border-gray-400 border-t-transparent rounded-full animate-spin"></div>
+            <span className="text-sm">Loading location search...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Normal autocomplete mode
+  return (
+    <>
+      {showError && (
+        <Toast
+          message="⚠️ Location autocomplete may not be working properly. If search doesn't work, please type manually (e.g., 'Sydney, Australia')"
+          type="warning"
+          onClose={() => setShowError(false)}
+        />
+      )}
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">
+          {label}
+        </label>
+        <input
+          ref={inputRef}
+          type="text"
+          value={inputValue}
+          onChange={handleInputChange}
+          placeholder={placeholder}
+          className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+        />
+        <p className="text-xs text-gray-500 mt-1">
+          🌍 Start typing to search for cities worldwide
+        </p>
+      </div>
+    </>
+  );
+}
