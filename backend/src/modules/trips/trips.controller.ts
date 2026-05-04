@@ -12,17 +12,19 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { CreateTripDto, UpdateTripDto } from '@carryspace/shared';
 import { TripsService } from './trips.service';
-import { CreateTripDto } from './dto/create-trip.dto';
-import { UpdateTripDto } from './dto/update-trip.dto';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
 import { KycGuard } from '../../core/guards/kyc.guard';
+import { BaseController } from '../../core/controllers/base.controller';
 import { TripStatus } from '@prisma/client';
 
 @ApiTags('trips')
 @Controller('trips')
-export class TripsController {
-  constructor(private readonly tripsService: TripsService) {}
+export class TripsController extends BaseController {
+  constructor(private readonly tripsService: TripsService) {
+    super();
+  }
 
   @Post()
   @UseGuards(JwtAuthGuard, KycGuard)
@@ -30,19 +32,21 @@ export class TripsController {
   @ApiOperation({ summary: 'Create a new trip (requires KYC)' })
   @ApiResponse({ status: 201, description: 'Trip created successfully' })
   @ApiResponse({ status: 403, description: 'KYC verification required' })
-  create(@Request() req, @Body() createTripDto: CreateTripDto) {
-    return this.tripsService.create(req.user.id, createTripDto);
+  async create(@Request() req, @Body() createTripDto: CreateTripDto) {
+    const trip = await this.tripsService.create(req.user.id, createTripDto);
+    return this.success(trip);
   }
 
   @Get()
   @ApiOperation({ summary: 'Get all trips with optional filters' })
   @ApiResponse({ status: 200, description: 'List of trips' })
-  findAll(
+  async findAll(
     @Query('originCity') originCity?: string,
     @Query('destCity') destCity?: string,
     @Query('status') status?: TripStatus,
   ) {
-    return this.tripsService.findAll({ originCity, destCity, status });
+    const trips = await this.tripsService.findAll({ originCity, destCity, status });
+    return this.success(trips);
   }
 
   @Get('my')
@@ -50,16 +54,18 @@ export class TripsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user trips' })
   @ApiResponse({ status: 200, description: 'User trips' })
-  findMyTrips(@Request() req) {
-    return this.tripsService.findByUser(req.user.id);
+  async findMyTrips(@Request() req) {
+    const trips = await this.tripsService.findByUser(req.user.id);
+    return this.success(trips);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get trip by ID' })
   @ApiResponse({ status: 200, description: 'Trip details' })
   @ApiResponse({ status: 404, description: 'Trip not found' })
-  findOne(@Param('id') id: string) {
-    return this.tripsService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const trip = await this.tripsService.findOne(id);
+    return this.success(trip);
   }
 
   @Patch(':id')
@@ -68,8 +74,9 @@ export class TripsController {
   @ApiOperation({ summary: 'Update trip (owner only)' })
   @ApiResponse({ status: 200, description: 'Trip updated' })
   @ApiResponse({ status: 403, description: 'Not authorized' })
-  update(@Param('id') id: string, @Request() req, @Body() updateTripDto: UpdateTripDto) {
-    return this.tripsService.update(id, req.user.id, updateTripDto);
+  async update(@Param('id') id: string, @Request() req, @Body() updateTripDto: UpdateTripDto) {
+    const trip = await this.tripsService.update(id, req.user.id, updateTripDto);
+    return this.success(trip);
   }
 
   @Delete(':id')
@@ -78,7 +85,8 @@ export class TripsController {
   @ApiOperation({ summary: 'Delete trip (owner only)' })
   @ApiResponse({ status: 200, description: 'Trip deleted' })
   @ApiResponse({ status: 403, description: 'Not authorized' })
-  remove(@Param('id') id: string, @Request() req) {
-    return this.tripsService.remove(id, req.user.id);
+  async remove(@Param('id') id: string, @Request() req) {
+    const trip = await this.tripsService.remove(id, req.user.id);
+    return this.success(trip);
   }
 }

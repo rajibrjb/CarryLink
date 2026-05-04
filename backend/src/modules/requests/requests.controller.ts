@@ -1,4 +1,3 @@
-// backend/src/modules/requests/requests.controller.ts
 import {
   Controller,
   Get,
@@ -12,17 +11,19 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { CreateRequestDto, UpdateRequestDto } from '@carryspace/shared';
 import { RequestsService } from './requests.service';
-import { CreateRequestDto } from './dto/create-request.dto';
-import { UpdateRequestDto } from './dto/update-request.dto';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
 import { KycGuard } from '../../core/guards/kyc.guard';
+import { BaseController } from '../../core/controllers/base.controller';
 import { RequestStatus } from '@prisma/client';
 
 @ApiTags('requests')
 @Controller('requests')
-export class RequestsController {
-  constructor(private readonly requestsService: RequestsService) {}
+export class RequestsController extends BaseController {
+  constructor(private readonly requestsService: RequestsService) {
+    super();
+  }
 
   @Post()
   @UseGuards(JwtAuthGuard, KycGuard)
@@ -30,19 +31,21 @@ export class RequestsController {
   @ApiOperation({ summary: 'Create a new delivery request (requires KYC)' })
   @ApiResponse({ status: 201, description: 'Request created successfully' })
   @ApiResponse({ status: 403, description: 'KYC verification required' })
-  create(@Request() req, @Body() createRequestDto: CreateRequestDto) {
-    return this.requestsService.create(req.user.id, createRequestDto);
+  async create(@Request() req, @Body() createRequestDto: CreateRequestDto) {
+    const request = await this.requestsService.create(req.user.id, createRequestDto);
+    return this.success(request);
   }
 
   @Get()
   @ApiOperation({ summary: 'Get all requests with optional filters' })
   @ApiResponse({ status: 200, description: 'List of requests' })
-  findAll(
+  async findAll(
     @Query('pickupCity') pickupCity?: string,
     @Query('dropoffCity') dropoffCity?: string,
     @Query('status') status?: RequestStatus,
   ) {
-    return this.requestsService.findAll({ pickupCity, dropoffCity, status });
+    const requests = await this.requestsService.findAll({ pickupCity, dropoffCity, status });
+    return this.success(requests);
   }
 
   @Get('my')
@@ -50,24 +53,27 @@ export class RequestsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Get current user requests' })
   @ApiResponse({ status: 200, description: 'User requests' })
-  findMyRequests(@Request() req) {
-    return this.requestsService.findByUser(req.user.id);
+  async findMyRequests(@Request() req) {
+    const requests = await this.requestsService.findByUser(req.user.id);
+    return this.success(requests);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get request by ID' })
   @ApiResponse({ status: 200, description: 'Request details' })
   @ApiResponse({ status: 404, description: 'Request not found' })
-  findOne(@Param('id') id: string) {
-    return this.requestsService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const request = await this.requestsService.findOne(id);
+    return this.success(request);
   }
 
   @Get(':id/matches')
   @ApiOperation({ summary: 'Find matching trips for this request' })
   @ApiResponse({ status: 200, description: 'List of matching trips sorted by score' })
   @ApiResponse({ status: 404, description: 'Request not found' })
-  findMatches(@Param('id') id: string) {
-    return this.requestsService.findMatchingTrips(id);
+  async findMatches(@Param('id') id: string) {
+    const matches = await this.requestsService.findMatchingTrips(id);
+    return this.success(matches);
   }
 
   @Get(':id/jobs')
@@ -76,8 +82,9 @@ export class RequestsController {
   @ApiOperation({ summary: 'Get all job offers for this request' })
   @ApiResponse({ status: 200, description: 'List of job offers' })
   @ApiResponse({ status: 404, description: 'Request not found' })
-  getRequestJobs(@Param('id') id: string, @Request() req) {
-    return this.requestsService.getRequestJobs(id, req.user.id);
+  async getRequestJobs(@Param('id') id: string, @Request() req) {
+    const jobs = await this.requestsService.getRequestJobs(id, req.user.id);
+    return this.success(jobs);
   }
 
   @Patch(':id')
@@ -86,12 +93,13 @@ export class RequestsController {
   @ApiOperation({ summary: 'Update request (owner only)' })
   @ApiResponse({ status: 200, description: 'Request updated' })
   @ApiResponse({ status: 403, description: 'Not authorized' })
-  update(
+  async update(
     @Param('id') id: string,
     @Request() req,
     @Body() updateRequestDto: UpdateRequestDto,
   ) {
-    return this.requestsService.update(id, req.user.id, updateRequestDto);
+    const request = await this.requestsService.update(id, req.user.id, updateRequestDto);
+    return this.success(request);
   }
 
   @Delete(':id')
@@ -100,7 +108,8 @@ export class RequestsController {
   @ApiOperation({ summary: 'Delete request (owner only)' })
   @ApiResponse({ status: 200, description: 'Request deleted' })
   @ApiResponse({ status: 403, description: 'Not authorized' })
-  remove(@Param('id') id: string, @Request() req) {
-    return this.requestsService.remove(id, req.user.id);
+  async remove(@Param('id') id: string, @Request() req) {
+    const request = await this.requestsService.remove(id, req.user.id);
+    return this.success(request);
   }
 }

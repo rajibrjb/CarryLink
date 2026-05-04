@@ -1,0 +1,19 @@
+{
+  "name": "@carryspace/shared",
+  "version": "1.0.0",
+  "description": "Shared types, DTOs, and interfaces for CarrySpace platform",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,18 +1,20 @@
-// backend/src/modules/jobs/jobs.service.ts
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException, BadRequestException, Inject } from '@nestjs/common';
 import { PrismaService } from '../../core/database/prisma.service';
 import { JobStateMachine } from './job-state-machine';
 import { CreateJobDto } from './dto/create-job.dto';
 import { JobStatus } from '@prisma/client';
 import { NotificationsService } from '../notifications/notifications.service';
+import { IJobRepository } from './interfaces/job-repository.interface';
 
 @Injectable()
 export class JobsService {
   private readonly PLATFORM_FEE_PERCENT = 0.15; // 15%
 
   constructor(
-    private prisma: PrismaService,
-    private notificationsService: NotificationsService,
+    @Inject('IJobRepository')
+    private readonly jobRepository: IJobRepository,
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async create(userId: string, dto: CreateJobDto) {
@@ -34,24 +36,15 @@ export class JobsService {
     const platformFee = Math.round(dto.agreedPrice * this.PLATFORM_FEE_PERCENT * 100) / 100;
     const travelerPayout = Math.round((dto.agreedPrice - platformFee) * 100) / 100;
 
-    const job = await this.prisma.job.create({
-      data: {
-        tripId: dto.tripId,
-        requestId: dto.requestId,
-        travelerId: trip.travelerId,
-        senderId: request.senderId,
-        agreedPrice: dto.agreedPrice,
-        platformFee,
-        travelerPayout,
-        currency: trip.currency,
-        status: JobStatus.PENDING,
-      },
-      include: {
-        trip: true,
-        request: true,
-        traveler: { select: { id: true, fullName: true, email: true, rating: true } },
-        sender: { select: { id: true, fullName: true, email: true, rating: true } },
-      },
+    const job = await this.jobRepository.create({
+      tripId: dto.tripId,
+      requestId: dto.requestId,
+      travelerId: trip.travelerId,
+      senderId: request.senderId,
+      agreedPrice: dto.agreedPrice,
+      platformFee,
+      travelerPayout,
+      currency: trip.currency,
     });
 
     // Send notification to sender about new job offer
@@ -61,30 +54,11 @@ export class JobsService {
   }
 
   async findUserJobs(userId: string) {
-    return this.prisma.job.findMany({
-      where: {
-        OR: [{ travelerId: userId }, { senderId: userId }],
-      },
-      include: {
-        trip: true,
-        request: true,
-        traveler: { select: { id: true, fullName: true, avatarUrl: true, rating: true } },
-        sender: { select: { id: true, fullName: true, avatarUrl: true, rating: true } },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.jobRepository.findByUser(userId);
   }
 
   async findOne(id: string) {
-    const job = await this.prisma.job.findUnique({
-      where: { id },
-      include: {
-        trip: true,
-        request: true,
-        traveler: { select: { id: true, fullName: true, email: true, avatarUrl: true, rating: true } },
-        sender: { select: { id: true, fullName: true, email: true, avatarUrl: true, rating: true } },
-      },
-    });
+    const job = await this.jobRepository.findById(id);
 
     if (!job) {
       throw new NotFoundException('Job not found');
@@ -128,16 +102,7 @@ export class JobsService {
     }
 
     // Update job status
-    const updatedJob = await this.prisma.job.update({
-      where: { id: jobId },
-      data: updateData,
-      include: {
-        trip: true,
-        request: true,
-        traveler: { select: { id: true, fullName: true, email: true, rating: true } },
-        sender: { select: { id: true, fullName: true, email: true, rating: true } },
-      },
-    });
+    const updatedJob = await this.jobRepository.updateStatus(jobId, updateData);
 
     // Send notifications based on action
     await this.sendNotificationForAction(updatedJob, action, data);
@@ -153,55 +118,21 @@ export class JobsService {
         include: { request: true },
       });
 
-      const existingAcceptedJob = await tx.job.findFirst({
-        where: {
-          requestId: job.requestId,
-          status: JobStatus.ACCEPTED,
-          id: { not: jobId },
-        },
-      });
+      const existingAcceptedJob = await this.jobRepository.findAcceptedJob(job.requestId, jobId);
 
       if (existingAcceptedJob) {
         throw new BadRequestException('This request already has an accepted job');
       }
 
-      // Update this job to ACCEPTED
-      const updatedJob = await tx.job.update({
-        where: { id: jobId },
-        data: updateData,
-        include: {
-          trip: true,
-          request: true,
-          traveler: { select: { id: true, fullName: true, email: true, rating: true } },
-          sender: { select: { id: true, fullName: true, email: true, rating: true } },
-        },
-      });
+      // Update this job to ACCEPTED using repository
+      const updatedJob = await this.jobRepository.updateStatus(jobId, updateData);
 
-      // Auto-reject all other PENDING jobs for same request
-      const otherPendingJobs = await tx.job.findMany({
-        where: {
-          requestId: job.requestId,
-          status: JobStatus.PENDING,
-          id: { not: jobId },
-        },
-        include: {
-          trip: true,
-          request: true,
-          traveler: { select: { id: true, fullName: true, email: true, rating: true } },
-          sender: { select: { id: true, fullName: true, email: true, rating: true } },
-        },
-      });
+      // Get other pending jobs for this request
+      const otherPendingJobs = await this.jobRepository.findOtherPendingJobs(job.requestId, jobId);
 
       // Update other jobs to CANCELLED
       if (otherPendingJobs.length > 0) {
-        await tx.job.updateMany({
-          where: {
-            requestId: job.requestId,
-            status: JobStatus.PENDING,
-            id: { not: jobId },
-          },
-          data: { status: JobStatus.CANCELLED },
-        });
+        await this.jobRepository.cancelJobs(otherPendingJobs.map((j) => j.id));
 
         // Send rejection notifications to other travelers (async, outside transaction)
         setImmediate(() => {
@@ -271,16 +202,7 @@ export class JobsService {
     }
 
     // Update job to CANCELLED
-    const updatedJob = await this.prisma.job.update({
-      where: { id: jobId },
-      data: { status: JobStatus.CANCELLED },
-      include: {
-        trip: true,
-        request: true,
-        traveler: { select: { id: true, fullName: true, email: true, rating: true } },
-        sender: { select: { id: true, fullName: true, email: true, rating: true } },
-      },
-    });
+    const updatedJob = await this.jobRepository.updateStatus(jobId, { status: JobStatus.CANCELLED });
 
     // Send rejection notification
     await this.notificationsService.notifyJobRejected(updatedJob, reason);

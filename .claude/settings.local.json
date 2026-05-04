@@ -37,7 +37,10 @@
       "Bash(docker-compose logs:*)",
       "Bash(docker-compose ps:*)",
       "Bash(make test-integration:*)",
-      "Bash(make status:*)"
+      "Bash(make status:*)",
+      "Bash(readlink:*)",
+      "Bash(ln:*)",
+      "Bash(npm run test:cov:*)"
     ]
   }
 }

@@ -1,4 +1,3 @@
-// backend/src/modules/jobs/jobs.controller.ts
 import {
   Controller,
   Get,
@@ -9,91 +8,106 @@ import {
   Request,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
+import { JobActionDto } from '@carryspace/shared';
 import { JobsService } from './jobs.service';
 import { CreateJobDto } from './dto/create-job.dto';
-import { JobActionDto } from './dto/job-action.dto';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
+import { BaseController } from '../../core/controllers/base.controller';
 
 @ApiTags('jobs')
 @Controller('jobs')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
-export class JobsController {
-  constructor(private readonly jobsService: JobsService) {}
+export class JobsController extends BaseController {
+  constructor(private readonly jobsService: JobsService) {
+    super();
+  }
 
   @Post()
   @ApiOperation({ summary: 'Create a new job (traveler accepts request)' })
   @ApiResponse({ status: 201, description: 'Job created successfully' })
-  create(@Request() req, @Body() createJobDto: CreateJobDto) {
-    return this.jobsService.create(req.user.id, createJobDto);
+  async create(@Request() req, @Body() createJobDto: CreateJobDto) {
+    const job = await this.jobsService.create(req.user.id, createJobDto);
+    return this.success(job);
   }
 
   @Get('me')
   @ApiOperation({ summary: 'Get current user jobs' })
   @ApiResponse({ status: 200, description: 'List of user jobs' })
-  findUserJobs(@Request() req) {
-    return this.jobsService.findUserJobs(req.user.id);
+  async findUserJobs(@Request() req) {
+    const jobs = await this.jobsService.findUserJobs(req.user.id);
+    return this.success(jobs);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get job by ID' })
   @ApiResponse({ status: 200, description: 'Job details' })
   @ApiResponse({ status: 404, description: 'Job not found' })
-  findOne(@Param('id') id: string) {
-    return this.jobsService.findOne(id);
+  async findOne(@Param('id') id: string) {
+    const job = await this.jobsService.findOne(id);
+    return this.success(job);
   }
 
   @Post(':id/accept')
   @ApiOperation({ summary: 'Sender accepts the job offer' })
-  accept(@Param('id') id: string, @Request() req) {
-    return this.jobsService.transition(id, req.user.id, 'accept');
+  async accept(@Param('id') id: string, @Request() req) {
+    const job = await this.jobsService.transition(id, req.user.id, 'accept');
+    return this.success(job);
   }
 
   @Post(':id/reject')
   @ApiOperation({ summary: 'Sender rejects the job offer' })
-  reject(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
-    return this.jobsService.rejectJob(id, req.user.id, data?.reason);
+  async reject(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
+    const job = await this.jobsService.rejectJob(id, req.user.id, data?.reason);
+    return this.success(job);
   }
 
   @Post(':id/pay')
   @ApiOperation({ summary: 'Sender pays for the job' })
-  pay(@Param('id') id: string, @Request() req) {
-    return this.jobsService.transition(id, req.user.id, 'pay');
+  async pay(@Param('id') id: string, @Request() req) {
+    const job = await this.jobsService.transition(id, req.user.id, 'pay');
+    return this.success(job);
   }
 
   @Post(':id/pickup')
   @ApiOperation({ summary: 'Traveler confirms pickup with photo' })
-  pickup(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
-    return this.jobsService.transition(id, req.user.id, 'pickup', data);
+  async pickup(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
+    const job = await this.jobsService.transition(id, req.user.id, 'pickup', data);
+    return this.success(job);
   }
 
   @Post(':id/transit')
   @ApiOperation({ summary: 'Traveler marks item as in transit' })
-  transit(@Param('id') id: string, @Request() req) {
-    return this.jobsService.transition(id, req.user.id, 'transit');
+  async transit(@Param('id') id: string, @Request() req) {
+    const job = await this.jobsService.transition(id, req.user.id, 'transit');
+    return this.success(job);
   }
 
   @Post(':id/deliver')
   @ApiOperation({ summary: 'Traveler confirms delivery with photo' })
-  deliver(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
-    return this.jobsService.transition(id, req.user.id, 'deliver', data);
+  async deliver(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
+    const job = await this.jobsService.transition(id, req.user.id, 'deliver', data);
+    return this.success(job);
   }
 
   @Post(':id/complete')
   @ApiOperation({ summary: 'Sender confirms completion' })
-  complete(@Param('id') id: string, @Request() req) {
-    return this.jobsService.transition(id, req.user.id, 'complete');
+  async complete(@Param('id') id: string, @Request() req) {
+    const job = await this.jobsService.transition(id, req.user.id, 'complete');
+    return this.success(job);
   }
 
   @Post(':id/dispute')
   @ApiOperation({ summary: 'Either party raises a dispute' })
-  dispute(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
-    return this.jobsService.transition(id, req.user.id, 'dispute', data);
+  async dispute(@Param('id') id: string, @Request() req, @Body() data: JobActionDto) {
+    const job = await this.jobsService.transition(id, req.user.id, 'dispute', data);
+    return this.success(job);
   }
 
   @Post(':id/cancel')
   @ApiOperation({ summary: 'Cancel job (only before payment)' })
-  cancel(@Param('id') id: string, @Request() req) {
-    return this.jobsService.transition(id, req.user.id, 'cancel');
+  async cancel(@Param('id') id: string, @Request() req) {
+    const job = await this.jobsService.transition(id, req.user.id, 'cancel');
+    return this.success(job);
   }
 }
