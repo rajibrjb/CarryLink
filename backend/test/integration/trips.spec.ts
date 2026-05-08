@@ -1,8 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule }    from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/prisma.service';
+import {
+  configureIntegrationApp,
+  getCookieValueFromResponse,
+  DEFAULT_ACCESS_COOKIE,
+} from './test-utils';
 
 describe('Trips API (integration)', () => {
   let app: INestApplication;
@@ -16,8 +21,7 @@ describe('Trips API (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+    configureIntegrationApp(app);
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
@@ -32,11 +36,12 @@ describe('Trips API (integration)', () => {
         phone: '+1234567890'
       });
 
-    if (!registerRes.body.accessToken) {
+    const access = getCookieValueFromResponse(registerRes, DEFAULT_ACCESS_COOKIE);
+    if (!access) {
       throw new Error(`Registration failed: ${JSON.stringify(registerRes.body)}`);
     }
 
-    travelerToken = registerRes.body.accessToken;
+    travelerToken = access;
 
     // Get user ID
     const user = await prisma.user.findUnique({

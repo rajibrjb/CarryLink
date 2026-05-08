@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { motion } from 'framer-motion';
+import { motion, type HTMLMotionProps } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 
-interface EmptyStateProps extends React.HTMLAttributes<HTMLDivElement> {
+interface EmptyStateProps extends HTMLMotionProps<'div'> {
   icon?: React.ReactNode;
   title: string;
   description?: string;

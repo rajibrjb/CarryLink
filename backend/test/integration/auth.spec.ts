@@ -1,8 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule }    from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/prisma.service';
+import {
+  configureIntegrationApp,
+  getCookieValueFromResponse,
+  DEFAULT_ACCESS_COOKIE,
+  DEFAULT_REFRESH_COOKIE,
+} from './test-utils';
 
 describe('Auth API (integration)', () => {
   let app: INestApplication;
@@ -14,8 +20,7 @@ describe('Auth API (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+    configureIntegrationApp(app);
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
@@ -42,10 +47,10 @@ describe('Auth API (integration)', () => {
         })
         .expect(201);
 
-      expect(res.body).toHaveProperty('accessToken');
-      expect(res.body).toHaveProperty('refreshToken');
-      expect(typeof res.body.accessToken).toBe('string');
-      expect(typeof res.body.refreshToken).toBe('string');
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toEqual({ ok: true });
+      expect(getCookieValueFromResponse(res, DEFAULT_ACCESS_COOKIE)).toBeDefined();
+      expect(getCookieValueFromResponse(res, DEFAULT_REFRESH_COOKIE)).toBeDefined();
 
       // Verify user was created in database
       const user = await prisma.user.findUnique({
@@ -143,7 +148,7 @@ describe('Auth API (integration)', () => {
         })
         .expect(201);
 
-      expect(res.body).toHaveProperty('accessToken');
+      expect(getCookieValueFromResponse(res, DEFAULT_ACCESS_COOKIE)).toBeDefined();
 
       const user = await prisma.user.findUnique({
         where: { email: 'nophone@test.com' },
@@ -207,8 +212,8 @@ describe('Auth API (integration)', () => {
         })
         .expect(200);
 
-      expect(res.body).toHaveProperty('accessToken');
-      expect(res.body).toHaveProperty('refreshToken');
+      expect(getCookieValueFromResponse(res, DEFAULT_ACCESS_COOKIE)).toBeDefined();
+      expect(getCookieValueFromResponse(res, DEFAULT_REFRESH_COOKIE)).toBeDefined();
     });
 
     it('returns 401 with wrong password', async () => {
@@ -274,34 +279,49 @@ describe('Auth API (integration)', () => {
           password: 'CorrectPass123!',
         });
 
-      expect(res1.body.accessToken).not.toBe(res2.body.accessToken);
-      expect(res1.body.refreshToken).not.toBe(res2.body.refreshToken);
+      expect(getCookieValueFromResponse(res1, DEFAULT_ACCESS_COOKIE)).not.toBe(
+        getCookieValueFromResponse(res2, DEFAULT_ACCESS_COOKIE),
+      );
+      expect(getCookieValueFromResponse(res1, DEFAULT_REFRESH_COOKIE)).not.toBe(
+        getCookieValueFromResponse(res2, DEFAULT_REFRESH_COOKIE),
+      );
     });
   });
 
   describe('POST /api/auth/refresh', () => {
-    let refreshToken: string;
-
-    beforeEach(async () => {
-      const res = await request(app.getHttpServer())
-        .post('/api/auth/register')
-        .send({
-          email: 'refresh@test.com',
-          password: 'Pass123!',
-          fullName: 'Refresh Test',
-          phone: null,
-        });
-      refreshToken = res.body.refreshToken;
+    it('returns 200 when refresh token is sent via cookie jar', async () => {
+      const agent = request.agent(app.getHttpServer());
+      await agent.post('/api/auth/register').send({
+        email: 'refreshjar@test.com',
+        password: 'Pass123!',
+        fullName: 'Refresh Jar',
+        phone: null,
+      });
+      const res = await agent.post('/api/auth/refresh').send({});
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data).toEqual({ ok: true });
     });
 
-    it('returns new access token with valid refresh token', async () => {
+    it('returns 200 with valid refresh token in body', async () => {
+      const registerRes = await request(app.getHttpServer())
+        .post('/api/auth/register')
+        .send({
+          email: 'refreshbody@test.com',
+          password: 'Pass123!',
+          fullName: 'Refresh Body',
+          phone: null,
+        });
+      const refreshToken = getCookieValueFromResponse(
+        registerRes,
+        DEFAULT_REFRESH_COOKIE,
+      );
+      expect(refreshToken).toBeDefined();
       const res = await request(app.getHttpServer())
         .post('/api/auth/refresh')
         .send({ refreshToken })
         .expect(200);
-
-      expect(res.body).toHaveProperty('accessToken');
-      expect(typeof res.body.accessToken).toBe('string');
+      expect(res.body.data).toEqual({ ok: true });
     });
 
     it('returns 401 with invalid refresh token', async () => {
@@ -311,11 +331,11 @@ describe('Auth API (integration)', () => {
         .expect(401);
     });
 
-    it('returns 400 without refresh token', async () => {
+    it('returns 401 without refresh token and without cookie', async () => {
       await request(app.getHttpServer())
         .post('/api/auth/refresh')
         .send({})
-        .expect(400);
+        .expect(401);
     });
   });
 
@@ -331,7 +351,9 @@ describe('Auth API (integration)', () => {
           fullName: 'Protected Test',
           phone: null,
         });
-      accessToken = res.body.accessToken;
+      const token = getCookieValueFromResponse(res, DEFAULT_ACCESS_COOKIE);
+      if (!token) throw new Error('Expected access cookie from register');
+      accessToken = token;
     });
 
     it('allows access to protected route with valid token', async () => {

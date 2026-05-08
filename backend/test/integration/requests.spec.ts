@@ -1,8 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule }    from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/prisma.service';
+import {
+  configureIntegrationApp,
+  getCookieValueFromResponse,
+  DEFAULT_ACCESS_COOKIE,
+} from './test-utils';
 
 describe('Requests API (integration)', () => {
   let app: INestApplication;
@@ -16,8 +21,7 @@ describe('Requests API (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+    configureIntegrationApp(app);
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
@@ -32,7 +36,9 @@ describe('Requests API (integration)', () => {
         phone: '+9876543210'
       });
 
-    senderToken = registerRes.body.accessToken;
+    const access = getCookieValueFromResponse(registerRes, DEFAULT_ACCESS_COOKIE);
+    if (!access) throw new Error('Expected access token cookie from register');
+    senderToken = access;
 
     // Get user ID
     const user = await prisma.user.findUnique({

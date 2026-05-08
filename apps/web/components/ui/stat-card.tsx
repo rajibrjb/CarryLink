@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import { motion } from 'framer-motion';
+import { motion, type HTMLMotionProps } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { ArrowUp, ArrowDown } from 'lucide-react';
 
-interface StatCardProps extends React.HTMLAttributes<HTMLDivElement> {
+interface StatCardProps extends Omit<HTMLMotionProps<'div'>, 'onClick'> {
   title: string;
   value: string | number;
   icon?: React.ReactNode;

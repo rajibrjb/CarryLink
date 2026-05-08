@@ -1,7 +1,9 @@
 // backend/src/modules/auth/dto/refresh.dto.ts
-import { IsString } from 'class-validator';
+import { IsOptional, IsString } from 'class-validator';
 
 export class RefreshDto {
+  /** Optional when refresh token is sent via HTTP-only cookie */
+  @IsOptional()
   @IsString()
-  refreshToken: string;
+  refreshToken?: string;
 }

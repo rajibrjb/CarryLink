@@ -9,12 +9,25 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Logger, UseGuards } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { ChatService } from './chat.service';
+
+const DEFAULT_FRONTEND_ORIGINS = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
+
 @WebSocketGateway({
   cors: {
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: (() => {
+      const frontendUrl = process.env.FRONTEND_URL;
+      const origins = frontendUrl
+        ? [...DEFAULT_FRONTEND_ORIGINS, frontendUrl]
+        : [...DEFAULT_FRONTEND_ORIGINS];
+      return Array.from(new Set(origins));
+    })(),
     credentials: true,
   },
   namespace: '/notifications',
@@ -28,11 +41,43 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   constructor(
     private chatService: ChatService,
     private jwtService: JwtService,
+    private config: ConfigService,
   ) {}
+
+  private parseCookies(header: string): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const part of header.split(';')) {
+      const idx = part.indexOf('=');
+      if (idx === -1) continue;
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      if (k) {
+        try {
+          out[k] = decodeURIComponent(v);
+        } catch {
+          out[k] = v;
+        }
+      }
+    }
+    return out;
+  }
+
+  private extractAccessToken(client: Socket): string | undefined {
+    const name = this.config.get<string>('ACCESS_TOKEN_COOKIE', 'carry_access');
+    const cookieHeader = client.handshake.headers.cookie;
+    if (cookieHeader) {
+      const parsed = this.parseCookies(cookieHeader);
+      if (parsed[name]) return parsed[name];
+    }
+    const authToken = client.handshake.auth?.token;
+    return typeof authToken === 'string' && authToken.length > 0
+      ? authToken
+      : undefined;
+  }
 
   async handleConnection(client: Socket) {
     try {
-      const token = client.handshake.auth.token;
+      const token = this.extractAccessToken(client);
       if (!token) {
         this.logger.warn(`Client ${client.id} connected without token`);
         client.disconnect();

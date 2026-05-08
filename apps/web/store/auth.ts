@@ -16,12 +16,9 @@ interface User {
 
 interface AuthState {
   user: User | null;
-  accessToken: string | null;
-  refreshToken: string | null;
   _hasHydrated: boolean;
-  setAuth: (user: User, accessToken: string, refreshToken: string) => void;
+  setAuth: (user: User) => void;
   setUser: (user: User) => void;
-  setTokens: (accessToken: string, refreshToken: string) => void;
   logout: () => void;
   updateUser: (user: Partial<User>) => void;
   setHasHydrated: (hasHydrated: boolean) => void;
@@ -37,18 +34,13 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       user: null,
-      accessToken: null,
-      refreshToken: null,
       _hasHydrated: false,
-      setAuth: (user, accessToken, refreshToken) => {
-        set({ user, accessToken, refreshToken });
+      setAuth: (user) => {
+        set({ user });
       },
       setUser: (user) => set({ user }),
-      setTokens: (accessToken, refreshToken) => {
-        set({ accessToken, refreshToken });
-      },
       logout: () => {
-        set({ user: null, accessToken: null, refreshToken: null });
+        set({ user: null });
       },
       updateUser: (userData) =>
         set((state) => ({
@@ -58,6 +50,15 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage',
+      version: 2,
+      partialize: (state) => ({ user: state.user }),
+      migrate: (persistedState, version) => {
+        if (version < 2) {
+          const p = persistedState as { user?: User | null };
+          return { user: p?.user ?? null };
+        }
+        return persistedState as { user: User | null };
+      },
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

@@ -8,15 +8,9 @@ import api from '@/lib/api';
 import { unwrapApiData } from '@/lib/api-response';
 import { useAuthStore } from '@/store/auth';
 
-type AuthTokens = {
-  accessToken: string;
-  refreshToken: string;
-};
-
 export default function LoginPage() {
   const router = useRouter();
   const setAuth = useAuthStore((state) => state.setAuth);
-  const setTokens = useAuthStore((state) => state.setTokens);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -28,15 +22,9 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const response = await api.post('/auth/login', { email, password });
-      const { accessToken, refreshToken } = unwrapApiData<AuthTokens>(response.data);
-
-      // Store tokens in Zustand FIRST (so API client can use them)
-      setTokens(accessToken, refreshToken);
-
-      // Get user profile (token is now available in API client)
+      await api.post('/auth/login', { email, password });
       const profileResponse = await api.get('/users/me');
-      setAuth(unwrapApiData(profileResponse.data), accessToken, refreshToken);
+      setAuth(unwrapApiData(profileResponse.data));
 
       // Redirect to dashboard
       router.push('/dashboard');

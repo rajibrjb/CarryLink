@@ -1,9 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AppModule }    from '../../src/app.module';
 import { PrismaService } from '../../src/core/database/prisma.service';
 import { JobStatus } from '@prisma/client';
+import {
+  configureIntegrationApp,
+  getCookieValueFromResponse,
+  DEFAULT_ACCESS_COOKIE,
+} from './test-utils';
 
 describe('Jobs API (integration)', () => {
   let app: INestApplication;
@@ -21,8 +26,7 @@ describe('Jobs API (integration)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }));
+    configureIntegrationApp(app);
     await app.init();
 
     prisma = moduleRef.get(PrismaService);
@@ -36,7 +40,12 @@ describe('Jobs API (integration)', () => {
         fullName: 'Test Traveler',
         phone: '+1111111111',
       });
-    travelerToken = travelerRes.body.accessToken;
+    const travelerAccess = getCookieValueFromResponse(
+      travelerRes,
+      DEFAULT_ACCESS_COOKIE,
+    );
+    if (!travelerAccess) throw new Error('Missing traveler access cookie');
+    travelerToken = travelerAccess;
 
     // Create sender
     const senderRes = await request(app.getHttpServer())
@@ -47,7 +56,9 @@ describe('Jobs API (integration)', () => {
         fullName: 'Test Sender',
         phone: '+2222222222',
       });
-    senderToken = senderRes.body.accessToken;
+    const senderAccess = getCookieValueFromResponse(senderRes, DEFAULT_ACCESS_COOKIE);
+    if (!senderAccess) throw new Error('Missing sender access cookie');
+    senderToken = senderAccess;
 
     // Get user IDs
     const traveler = await prisma.user.findUnique({

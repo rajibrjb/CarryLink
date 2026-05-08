@@ -1,21 +1,22 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Package2, Plane } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
+import { logoutClient } from '@/lib/auth/logout-client';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
 import { NotificationsDropdown } from '@/components/notifications-dropdown';
 
 export function Navbar() {
   const router = useRouter();
+  const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logoutClient();
     router.push('/login');
   };
 
@@ -61,16 +62,26 @@ export function Navbar() {
               { href: '/requests', label: 'Requests' },
               { href: '/matching', label: 'Matches' },
               { href: '/jobs', label: 'My Jobs' },
-            ].map((link) => (
-              <Link key={link.href} href={link.href}>
-                <motion.span
-                  whileHover={{ backgroundColor: 'rgba(37, 99, 235, 0.1)' }}
-                  className="text-slate-700 hover:text-primary-600 px-3 py-2 rounded-lg text-sm font-medium transition-colors"
-                >
-                  {link.label}
-                </motion.span>
-              </Link>
-            ))}
+            ].map((link) => {
+              const isActive =
+                pathname === link.href ||
+                (link.href !== '/dashboard' && pathname?.startsWith(`${link.href}/`));
+
+              return (
+                <Link key={link.href} href={link.href}>
+                  <motion.span
+                    whileHover={{ backgroundColor: 'rgba(37, 99, 235, 0.1)' }}
+                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-primary-600 text-white shadow-sm hover:text-white'
+                        : 'text-slate-700 hover:text-primary-600'
+                    }`}
+                  >
+                    {link.label}
+                  </motion.span>
+                </Link>
+              );
+            })}
           </div>
 
           {/* User Menu */}

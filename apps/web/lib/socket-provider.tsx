@@ -1,6 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useRef,
+} from 'react';
 import { io, Socket } from 'socket.io-client';
 import { useAuthStore } from '@/store/auth';
 import { SocketManager } from './socket/socket-manager';
@@ -23,40 +29,40 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const user = useAuthStore((state) => state.user);
-  const token = useAuthStore((state) => state.accessToken);
+  const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    if (!user || !token) {
-      // Disconnect socket if user logs out
-      if (socket) {
-        socket.disconnect();
-        setSocket(null);
-        setIsConnected(false);
-      }
+    if (!user) {
+      socketRef.current?.disconnect();
+      socketRef.current = null;
+      setSocket(null);
+      setIsConnected(false);
       return;
     }
 
-    // Initialize socket connection
-    const wsUrl = process.env.NEXT_PUBLIC_WS_URL || 'http://localhost:3001';
-    const newSocket = io(`${wsUrl}/notifications`, {
-      auth: {
-        token,
-      },
+    // Connect to the /notifications namespace via the same-origin Next.js proxy.
+    // The rewrite in next.config.mjs forwards /socket.io/* → backend:3001/socket.io/*.
+    // Socket.IO uses the `path` option for its HTTP polling endpoint; the namespace
+    // "/notifications" is negotiated at the protocol level after the handshake.
+    const wsBase =
+      typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+    const newSocket = io(`${wsBase}/notifications`, {
+      path: '/socket.io/',
+      withCredentials: true,
       reconnection: true,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
       reconnectionAttempts: 5,
     });
 
-    // Create socket manager
+    socketRef.current = newSocket;
+
     const socketManager = new SocketManager();
     socketManager.setSocket(newSocket);
 
     newSocket.on('connect', () => {
       console.log('Socket connected');
       setIsConnected(true);
-
-      // Join user's notification room
       newSocket.emit('join_user', { userId: user.id });
     });
 
@@ -74,8 +80,9 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       socketManager.cleanup();
+      socketRef.current = null;
     };
-  }, [user, token]);
+  }, [user]);
 
   return (
     <SocketContext.Provider value={{ socket, isConnected }}>

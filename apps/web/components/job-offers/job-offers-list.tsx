@@ -2,12 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { jobOffersApi } from '@/lib/api-job-offers';
-import { JobOfferStatus } from '@carryspace/shared';
 import { Card } from '@/components/ui/card';
 
 interface JobOffer {
   id: string;
-  status: JobOfferStatus;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | 'EXPIRED';
   proposedPrice: number;
   currency: string;
   message?: string;
@@ -24,11 +23,13 @@ interface JobOffer {
     fullName: string;
   };
   trip: {
+    id?: string;
     originCity: string;
     destCity: string;
     departureDate: string;
   };
   request: {
+    id?: string;
     itemTitle: string;
     neededBy: string;
   };
@@ -152,11 +153,11 @@ export function JobOffersList({
               </p>
               <span
                 className={`text-xs px-2 py-1 rounded-full ${
-                  offer.status === JobOfferStatus.PENDING
+                  offer.status === 'PENDING'
                     ? 'bg-yellow-100 text-yellow-800'
-                    : offer.status === JobOfferStatus.ACCEPTED
+                    : offer.status === 'ACCEPTED'
                     ? 'bg-green-100 text-green-800'
-                    : offer.status === JobOfferStatus.REJECTED
+                    : offer.status === 'REJECTED'
                     ? 'bg-red-100 text-red-800'
                     : 'bg-gray-100 text-gray-800'
                 }`}
@@ -181,7 +182,7 @@ export function JobOffersList({
             </div>
           )}
 
-          {type === 'received' && offer.status === JobOfferStatus.PENDING && (
+          {type === 'received' && offer.status === 'PENDING' && (
             <div className="flex gap-2 pt-3 border-t">
               <button
                 onClick={() => handleAccept(offer.id)}
@@ -198,7 +199,7 @@ export function JobOffersList({
             </div>
           )}
 
-          {type === 'sent' && offer.status === JobOfferStatus.PENDING && (
+          {type === 'sent' && offer.status === 'PENDING' && (
             <div className="pt-3 border-t">
               <button
                 onClick={() => handleWithdraw(offer.id)}

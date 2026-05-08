@@ -13,7 +13,7 @@ import { formatDistanceToNow } from 'date-fns';
 export function NotificationsDropdown() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const token = useAuthStore((state) => state.accessToken);
+  const user = useAuthStore((state) => state.user);
   const {
     notifications,
     unreadCount,
@@ -26,17 +26,17 @@ export function NotificationsDropdown() {
 
   // Fetch notifications when dropdown opens
   useEffect(() => {
-    if (open && token) {
+    if (open && user) {
       fetchNotifications();
     }
-  }, [open, token, fetchNotifications]);
+  }, [open, user, fetchNotifications]);
 
   // Fetch unread count on mount
   useEffect(() => {
-    if (token) {
+    if (user) {
       fetchUnreadCount();
     }
-  }, [token, fetchUnreadCount]);
+  }, [user, fetchUnreadCount]);
 
   // Listen for real-time notifications
   useSocketEvent<Notification>('notification_received', (notification) => {
@@ -44,7 +44,7 @@ export function NotificationsDropdown() {
   });
 
   const handleNotificationClick = async (notification: Notification) => {
-    if (!token) return;
+    if (!user) return;
 
     // Mark as read
     if (!notification.readAt) {
@@ -65,7 +65,7 @@ export function NotificationsDropdown() {
   };
 
   const handleMarkAllRead = async () => {
-    if (!token) return;
+    if (!user) return;
     await markAllAsRead();
   };
 

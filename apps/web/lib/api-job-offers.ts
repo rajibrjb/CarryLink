@@ -1,6 +1,6 @@
 import { api } from './api';
 import { unwrapApiData } from './api-response';
-import { CreateJobOfferDto, RespondJobOfferDto } from '@carryspace/shared';
+import type { CreateJobOfferDto, RespondJobOfferDto } from '@carryspace/shared';
 
 export const jobOffersApi = {
   /**

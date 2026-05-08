@@ -4,11 +4,10 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
 import { Button } from '@/components/ui/button';
-import { CheckCircle, XCircle, Eye, User, Calendar, DollarSign } from 'lucide-react';
-import axios from 'axios';
+import { CheckCircle, XCircle, Eye, Calendar, DollarSign } from 'lucide-react';
+import api from '@/lib/api';
+import { unwrapApiData } from '@/lib/api-response';
 import { formatDistanceToNow } from 'date-fns';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
 
 interface JobOffer {
   id: string;
@@ -48,22 +47,20 @@ const STATUS_COLORS: Record<string, string> = {
 
 export function JobOffersList({ requestId }: JobOffersListProps) {
   const router = useRouter();
-  const token = useAuthStore((state) => state.accessToken);
+  const user = useAuthStore((state) => state.user);
   const [offers, setOffers] = useState<JobOffer[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!user) return;
     fetchOffers();
-  }, [requestId, token]);
+  }, [requestId, user]);
 
   const fetchOffers = async () => {
     try {
-      const response = await axios.get(`${API_URL}/requests/${requestId}/jobs`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setOffers(response.data);
+      const response = await api.get(`/requests/${requestId}/jobs`);
+      setOffers(unwrapApiData<JobOffer[]>(response.data));
     } catch (error) {
       console.error('Failed to fetch job offers:', error);
     } finally {
@@ -78,11 +75,7 @@ export function JobOffersList({ requestId }: JobOffersListProps) {
 
     setActionLoading(jobId);
     try {
-      await axios.post(
-        `${API_URL}/jobs/${jobId}/accept`,
-        {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await api.post(`/jobs/${jobId}/accept`, {});
       await fetchOffers();
       alert('Job offer accepted! You can now proceed to payment.');
     } catch (error: any) {
@@ -97,11 +90,7 @@ export function JobOffersList({ requestId }: JobOffersListProps) {
 
     setActionLoading(jobId);
     try {
-      await axios.post(
-        `${API_URL}/jobs/${jobId}/reject`,
-        { reason },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await api.post(`/jobs/${jobId}/reject`, { reason });
       await fetchOffers();
       alert('Job offer rejected.');
     } catch (error: any) {
@@ -240,7 +229,10 @@ export function JobOffersList({ requestId }: JobOffersListProps) {
       {acceptedOffer && (
         <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
           <p className="text-sm text-blue-800">
-            <strong>Next Step:</strong> {acceptedOffer.status === 'ACCEPTED' ? 'Pay for the delivery to proceed' : 'Payment received. The traveler will pick up your item soon.'}
+            <strong>Next Step:</strong>{' '}
+            {acceptedOffer.status === 'ACCEPTED'
+              ? 'Pay for the delivery to proceed'
+              : 'Payment received. The traveler will pick up your item soon.'}
           </p>
         </div>
       )}

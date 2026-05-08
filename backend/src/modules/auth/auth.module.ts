@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './jwt.strategy';
 import { TokenService } from './services/token.service';
+import { AuthCookieService } from './services/auth-cookie.service';
 import { UserValidationService } from './services/user-validation.service';
 import { UsersModule } from '../users/users.module';
 
@@ -24,7 +25,13 @@ import { UsersModule } from '../users/users.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, TokenService, UserValidationService],
-  exports: [AuthService],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    TokenService,
+    AuthCookieService,
+    UserValidationService,
+  ],
+  exports: [AuthService, AuthCookieService],
 })
 export class AuthModule {}

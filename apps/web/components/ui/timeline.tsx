@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import { motion } from 'framer-motion';
+import { motion, type HTMLMotionProps } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { formatDistanceToNow } from 'date-fns';
 
@@ -15,7 +15,7 @@ interface TimelineItem {
   onClick?: () => void;
 }
 
-interface TimelineProps extends React.HTMLAttributes<HTMLDivElement> {
+interface TimelineProps extends HTMLMotionProps<'div'> {
   items: TimelineItem[];
   variant?: 'vertical' | 'horizontal';
 }

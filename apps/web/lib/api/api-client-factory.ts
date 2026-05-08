@@ -1,25 +1,23 @@
 import axios, { AxiosInstance, InternalAxiosRequestConfig, AxiosError } from 'axios';
-import { tokenStorage } from '../auth/token-storage';
 import { tokenRefreshManager } from '../auth/token-refresh-manager';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+const API_URL = process.env.NEXT_PUBLIC_API_URL || '/api';
 
 export class ApiClientFactory {
   static create(): AxiosInstance {
     const instance = axios.create({
       baseURL: API_URL,
+      withCredentials: true,
       headers: {
         'Content-Type': 'application/json',
       },
     });
 
-    // Add request interceptor
     instance.interceptors.request.use(
       this.handleRequest,
       this.handleRequestError
     );
 
-    // Add response interceptor
     instance.interceptors.response.use(
       response => response,
       this.handleResponseError
@@ -31,10 +29,6 @@ export class ApiClientFactory {
   private static handleRequest(
     config: InternalAxiosRequestConfig
   ): InternalAxiosRequestConfig {
-    const token = tokenStorage.getAccessToken();
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
     return config;
   }
 
@@ -47,19 +41,13 @@ export class ApiClientFactory {
       _retry?: boolean;
     };
 
-    // Handle 401 unauthorized errors
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
-        // Use TokenRefreshManager singleton to handle refresh
-        const { accessToken } = await tokenRefreshManager.refresh();
-
-        // Retry original request with new token
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+        await tokenRefreshManager.refresh();
         return axios(originalRequest);
       } catch (refreshError) {
-        // Refresh failed - error handling delegated to TokenRefreshManager
         return Promise.reject(refreshError);
       }
     }

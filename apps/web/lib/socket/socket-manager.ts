@@ -1,30 +1,26 @@
 import { Socket } from 'socket.io-client';
 import { authEvents, AuthEventType } from '../auth/auth-events';
-import { tokenStorage } from '../auth/token-storage';
 
 export class SocketManager {
   private socket: Socket | null = null;
   private unsubscribe: (() => void) | null = null;
 
-  setSocket(socket: Socket): void {
+  setSocket(socket: Socket) {
     this.socket = socket;
     this.setupEventListeners();
   }
 
-  private setupEventListeners(): void {
-    // Subscribe to token refresh events
+  private setupEventListeners() {
     this.unsubscribe = authEvents.subscribe(
       AuthEventType.TOKEN_REFRESHED,
       this.handleTokenRefresh.bind(this)
     );
 
-    // Subscribe to logout events
     const logoutUnsub = authEvents.subscribe(
       AuthEventType.LOGOUT,
       this.handleLogout.bind(this)
     );
 
-    // Store both unsubscribe functions
     const originalUnsub = this.unsubscribe;
     this.unsubscribe = () => {
       originalUnsub?.();
@@ -32,24 +28,19 @@ export class SocketManager {
     };
   }
 
-  private handleTokenRefresh(): void {
+  private handleTokenRefresh() {
     if (!this.socket) return;
-
-    const newToken = tokenStorage.getAccessToken();
-    if (newToken) {
-      // Update socket auth and reconnect
-      this.socket.io.opts.auth = { token: newToken };
-      this.socket.disconnect().connect();
-    }
+    // Rotated cookies are sent on reconnect (withCredentials)
+    this.socket.disconnect().connect();
   }
 
-  private handleLogout(): void {
+  private handleLogout() {
     if (this.socket) {
       this.socket.disconnect();
     }
   }
 
-  cleanup(): void {
+  cleanup() {
     this.unsubscribe?.();
     this.socket?.disconnect();
     this.socket = null;
