@@ -36,32 +36,39 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({
     kycStatus === 'VERIFIED' ? 'Verified' : kycStatus === 'REJECTED' ? 'Rejected' : 'Pending';
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden shadow-lg border border-gray-200/50">
       <CardContent className="p-0">
-        {/* Header Background */}
-        <div className="h-24 bg-gradient-primary" />
+        {/* Header Background with Gradient */}
+        <div className="relative h-32 bg-gradient-to-br from-primary-600 via-primary-500 to-primary-700">
+          {/* Decorative Pattern */}
+          <div className="absolute inset-0 opacity-10">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white rounded-full -mr-16 -mt-16" />
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white rounded-full -ml-12 -mb-12" />
+          </div>
+        </div>
 
         <div className="px-6 pb-6">
-          {/* Avatar */}
-          <div className="flex items-start justify-between -mt-12 mb-4">
+          {/* Avatar - Positioned over the gradient */}
+          <div className="flex items-end justify-between -mt-16 mb-4">
             <Avatar
               size="lg"
               src={avatar}
               alt={userName}
-              glass
+              className="ring-4 ring-white shadow-xl"
             />
 
             <Button
               size="sm"
               variant="outline"
               onClick={onEditProfile}
+              className="bg-white hover:bg-gray-50 border-gray-300 mt-4"
             >
               Edit Profile
             </Button>
           </div>
 
           {/* Profile Info */}
-          <div className="mb-4">
+          <div className="mb-5">
             <h3 className="text-xl font-bold text-slate-900 mb-1">{userName}</h3>
             <p className="text-sm text-slate-600 mb-3">{userEmail}</p>
 
@@ -75,7 +82,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({
             </div>
 
             {/* KYC Status */}
-            <Badge variant={kycVariant} glass icon={kycIcon}>
+            <Badge variant={kycVariant} icon={kycIcon}>
               {kycLabel}
             </Badge>
           </div>
@@ -83,8 +90,7 @@ const UserProfileCard: React.FC<UserProfileCardProps> = ({
           {/* KYC Action */}
           {kycStatus !== 'VERIFIED' && (
             <Button
-              className="w-full"
-              variant={kycStatus === 'PENDING' ? 'default' : 'destructive'}
+              className="w-full bg-primary-600 hover:bg-primary-700 text-white shadow-md"
               onClick={onCompleteKyc}
               size="sm"
             >

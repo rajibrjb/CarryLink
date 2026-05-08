@@ -3,16 +3,17 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
+import { AuthLayout } from '@/components/auth-layout';
 import { JobChat } from '@/components/chat/job-chat';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Package, MapPin, DollarSign, Calendar, User } from 'lucide-react';
-import axios from 'axios';
-import { formatDistanceToNow } from 'date-fns';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+import { ArrowLeft, Package, MapPin, DollarSign, User } from 'lucide-react';
+import api from '@/lib/api';
+import { unwrapApiData } from '@/lib/api-response';
 
 interface Job {
   id: string;
+  travelerId: string;
+  senderId: string;
   status: string;
   agreedPrice: number;
   platformFee: number;
@@ -22,16 +23,23 @@ interface Job {
   deliveryPhoto?: string;
   createdAt: string;
   trip: {
-    fromCity: string;
-    toCity: string;
+    originCity: string;
+    originCountry: string;
+    destCity: string;
+    destCountry: string;
     departureDate: string;
   };
   request: {
-    itemDescription: string;
-    itemWeight: number;
-    itemValue: number;
-    pickupAddress: string;
-    deliveryAddress: string;
+    itemTitle: string;
+    itemDescription?: string | null;
+    weightKg: number;
+    budget: number;
+    pickupAddress?: string | null;
+    pickupCity: string;
+    pickupCountry: string;
+    dropoffAddress?: string | null;
+    dropoffCity: string;
+    dropoffCountry: string;
   };
   traveler: {
     id: string;
@@ -50,7 +58,7 @@ interface Job {
 const STATUS_COLORS: Record<string, string> = {
   PENDING: 'bg-yellow-100 text-yellow-800',
   ACCEPTED: 'bg-blue-100 text-blue-800',
-  PAID: 'bg-green-100 text-green-800',
+  PAYMENT_HELD: 'bg-green-100 text-green-800',
   PICKED_UP: 'bg-purple-100 text-purple-800',
   IN_TRANSIT: 'bg-indigo-100 text-indigo-800',
   DELIVERED: 'bg-orange-100 text-orange-800',
@@ -62,7 +70,7 @@ const STATUS_COLORS: Record<string, string> = {
 const STATUS_LABELS: Record<string, string> = {
   PENDING: 'Pending Acceptance',
   ACCEPTED: 'Accepted - Awaiting Payment',
-  PAID: 'Paid - Ready for Pickup',
+  PAYMENT_HELD: 'Paid - Ready for Pickup',
   PICKED_UP: 'Item Picked Up',
   IN_TRANSIT: 'In Transit',
   DELIVERED: 'Delivered - Awaiting Confirmation',
@@ -76,27 +84,33 @@ export default function JobDetailPage() {
   const router = useRouter();
   const jobId = params.id as string;
   const user = useAuthStore((state) => state.user);
-  const token = useAuthStore((state) => state.accessToken);
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    if (!token) {
-      router.push('/login');
+    if (!jobId) {
+      console.error('No job ID provided');
+      router.push('/jobs');
       return;
     }
+    // No need to check token - interceptor handles auth automatically
     fetchJob();
-  }, [jobId, token]);
+  }, [jobId]);
 
   const fetchJob = async () => {
     try {
-      const response = await axios.get(`${API_URL}/jobs/${jobId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setJob(response.data);
-    } catch (error) {
+      const response = await api.get(`/jobs/${jobId}`);
+      setJob(unwrapApiData<Job>(response.data));
+    } catch (error: any) {
       console.error('Failed to fetch job:', error);
+      if (error.response?.status === 404) {
+        alert('Job not found. It may have been deleted or you may not have access to it.');
+        router.push('/jobs');
+      } else if (error.response?.status === 401) {
+        alert('Please login to view this job.');
+        router.push('/login');
+      }
     } finally {
       setLoading(false);
     }
@@ -105,11 +119,7 @@ export default function JobDetailPage() {
   const handleAction = async (action: string, data?: { photo?: string; reason?: string }) => {
     setActionLoading(true);
     try {
-      await axios.post(
-        `${API_URL}/jobs/${jobId}/${action}`,
-        data || {},
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      await api.post(`/jobs/${jobId}/${action}`, data || {});
       await fetchJob();
     } catch (error: any) {
       alert(error.response?.data?.message || 'Action failed');
@@ -120,27 +130,32 @@ export default function JobDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-gray-500">Loading...</div>
-      </div>
+      <AuthLayout>
+        <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+          <div className="text-gray-500">Loading...</div>
+        </div>
+      </AuthLayout>
     );
   }
 
   if (!job || !user) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-gray-500">Job not found</div>
-      </div>
+      <AuthLayout>
+        <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+          <div className="text-gray-500">Job not found</div>
+        </div>
+      </AuthLayout>
     );
   }
 
-  const isTraveler = job.traveler.id === user.id;
-  const isSender = job.sender.id === user.id;
+  const isTraveler = job.travelerId === user.id;
+  const isSender = job.senderId === user.id;
   const counterparty = isTraveler ? job.sender : job.traveler;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <AuthLayout>
+      <div className="min-h-screen bg-gray-50 py-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
         <div className="mb-6">
           <button
@@ -152,8 +167,8 @@ export default function JobDetailPage() {
           </button>
           <div className="flex items-center justify-between">
             <h1 className="text-3xl font-bold text-gray-900">Job Details</h1>
-            <span className={`px-4 py-2 rounded-full text-sm font-semibold ${STATUS_COLORS[job.status]}`}>
-              {STATUS_LABELS[job.status]}
+            <span className={`px-4 py-2 rounded-full text-sm font-semibold ${STATUS_COLORS[job.status] || 'bg-gray-100 text-gray-800'}`}>
+              {STATUS_LABELS[job.status] || job.status.replace(/_/g, ' ')}
             </span>
           </div>
         </div>
@@ -170,16 +185,19 @@ export default function JobDetailPage() {
               <div className="space-y-3">
                 <div>
                   <span className="text-sm font-medium text-gray-500">Description:</span>
-                  <p className="text-gray-900 mt-1">{job.request.itemDescription}</p>
+                  <p className="text-gray-900 mt-1">
+                    {job.request.itemTitle}
+                    {job.request.itemDescription ? ` - ${job.request.itemDescription}` : ''}
+                  </p>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <span className="text-sm font-medium text-gray-500">Weight:</span>
-                    <p className="text-gray-900">{job.request.itemWeight} kg</p>
+                    <p className="text-gray-900">{job.request.weightKg} kg</p>
                   </div>
                   <div>
-                    <span className="text-sm font-medium text-gray-500">Value:</span>
-                    <p className="text-gray-900">{job.currency} {job.request.itemValue}</p>
+                    <span className="text-sm font-medium text-gray-500">Budget:</span>
+                    <p className="text-gray-900">{job.currency} {job.request.budget}</p>
                   </div>
                 </div>
               </div>
@@ -194,13 +212,21 @@ export default function JobDetailPage() {
               <div className="space-y-4">
                 <div>
                   <span className="text-sm font-medium text-gray-500">Pickup:</span>
-                  <p className="text-gray-900">{job.request.pickupAddress}</p>
-                  <p className="text-sm text-gray-500">{job.trip.fromCity}</p>
+                  <p className="text-gray-900">
+                    {job.request.pickupAddress || `${job.request.pickupCity}, ${job.request.pickupCountry}`}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    Trip origin: {job.trip.originCity}, {job.trip.originCountry}
+                  </p>
                 </div>
                 <div className="border-l-2 border-primary-300 pl-4 ml-2">
                   <span className="text-sm font-medium text-gray-500">Delivery:</span>
-                  <p className="text-gray-900">{job.request.deliveryAddress}</p>
-                  <p className="text-sm text-gray-500">{job.trip.toCity}</p>
+                  <p className="text-gray-900">
+                    {job.request.dropoffAddress || `${job.request.dropoffCity}, ${job.request.dropoffCountry}`}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    Trip destination: {job.trip.destCity}, {job.trip.destCountry}
+                  </p>
                 </div>
                 <div>
                   <span className="text-sm font-medium text-gray-500">Departure Date:</span>
@@ -272,7 +298,7 @@ export default function JobDetailPage() {
                       Pay for Delivery
                     </Button>
                   )}
-                  {isTraveler && job.status === 'PAID' && (
+                  {isTraveler && job.status === 'PAYMENT_HELD' && (
                     <Button onClick={() => handleAction('pickup', { photo: 'mock-photo-url' })} disabled={actionLoading}>
                       Mark as Picked Up
                     </Button>
@@ -306,7 +332,8 @@ export default function JobDetailPage() {
             </div>
           </div>
         </div>
+        </div>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

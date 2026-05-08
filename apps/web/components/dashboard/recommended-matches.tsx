@@ -8,7 +8,7 @@ import { Button } from '../ui/button';
 import { Avatar } from '../ui/avatar';
 import { EmptyState } from '../ui/empty-state';
 import { containerVariants, itemVariants } from '@/lib/animations';
-import { Zap, Star } from 'lucide-react';
+import { Sparkles, Star, MapPin, TrendingUp, ArrowRight, DollarSign } from 'lucide-react';
 
 interface RecommendedMatch {
   id: string;
@@ -36,20 +36,35 @@ const RecommendedMatches: React.FC<RecommendedMatchesProps> = ({
   onView,
   onViewAll,
 }) => {
+  const getMatchQuality = (score: number) => {
+    if (score >= 85) return { label: 'Excellent', color: 'bg-green-500', textColor: 'text-green-700', bgColor: 'bg-green-50' };
+    if (score >= 70) return { label: 'Good', color: 'bg-blue-500', textColor: 'text-blue-700', bgColor: 'bg-blue-50' };
+    return { label: 'Fair', color: 'bg-yellow-500', textColor: 'text-yellow-700', bgColor: 'bg-yellow-50' };
+  };
+
   return (
-    <Card className="h-full">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Zap size={20} className="text-yellow-500" />
-          Recommended Matches
-        </CardTitle>
+    <Card className="h-full shadow-lg border-primary-100">
+      <CardHeader className="pb-4">
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2">
+            <div className="p-2 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
+              <Sparkles size={18} className="text-white" />
+            </div>
+            <span className="text-lg">Recommended Matches</span>
+          </CardTitle>
+          {matches.length > 0 && (
+            <Badge variant="info" className="font-semibold">
+              {matches.length} available
+            </Badge>
+          )}
+        </div>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="pt-0">
         {loading ? (
-          <div className="space-y-4">
-            {[1, 2].map((i) => (
-              <div key={i} className="h-24 bg-slate-200 rounded-lg animate-pulse" />
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-32 bg-gradient-to-r from-slate-100 to-slate-50 rounded-xl animate-pulse" />
             ))}
           </div>
         ) : matches.length > 0 ? (
@@ -59,62 +74,101 @@ const RecommendedMatches: React.FC<RecommendedMatchesProps> = ({
             animate="visible"
             className="space-y-3"
           >
-            {matches.slice(0, 3).map((match) => (
-              <motion.div
-                key={match.id}
-                variants={itemVariants}
-                className="glass-card rounded-lg p-4 cursor-pointer hover:shadow-glass-lg transition-all"
-                onClick={() => onView?.(match.id)}
-              >
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-start gap-3 flex-1">
-                    {match.avatar && (
-                      <Avatar size="sm" src={match.avatar} alt={match.userName} />
+            {matches.slice(0, 3).map((match) => {
+              const quality = getMatchQuality(match.score);
+              return (
+                <motion.div
+                  key={match.id}
+                  variants={itemVariants}
+                  className="group relative bg-white border-2 border-slate-200 hover:border-primary-300 rounded-xl p-4 cursor-pointer hover:shadow-xl transition-all duration-300"
+                  onClick={() => onView?.(match.id)}
+                >
+                  {/* Match Quality Indicator */}
+                  <div className="absolute top-3 right-3">
+                    <div className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full ${quality.bgColor}`}>
+                      <div className={`w-2 h-2 rounded-full ${quality.color} animate-pulse`} />
+                      <span className={`text-xs font-bold ${quality.textColor}`}>
+                        {match.score}%
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Header */}
+                  <div className="flex items-start gap-3 mb-3 pr-16">
+                    {match.avatar ? (
+                      <Avatar size="md" src={match.avatar} alt={match.userName} className="ring-2 ring-primary-100" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center text-white font-bold">
+                        {match.userName?.[0] || '?'}
+                      </div>
                     )}
                     <div className="flex-1 min-w-0">
-                      <h4 className="font-semibold text-sm text-slate-900 truncate">
+                      <h4 className="font-bold text-sm text-slate-900 mb-0.5 group-hover:text-primary-600 transition-colors">
                         {match.title}
                       </h4>
                       {match.userName && (
-                        <p className="text-xs text-slate-600">{match.userName}</p>
+                        <p className="text-xs text-slate-600 font-medium">{match.userName}</p>
+                      )}
+                      {match.location && (
+                        <div className="flex items-center gap-1 mt-1">
+                          <MapPin className="w-3 h-3 text-slate-400" />
+                          <p className="text-xs text-slate-500">{match.location}</p>
+                        </div>
                       )}
                     </div>
                   </div>
 
-                  {match.price && (
-                    <p className="font-semibold text-primary-600 text-sm">
-                      ${match.price}
-                    </p>
-                  )}
-                </div>
+                  {/* Description */}
+                  <p className="text-xs text-slate-600 mb-4 line-clamp-2 leading-relaxed">
+                    {match.description}
+                  </p>
 
-                <p className="text-xs text-slate-600 mb-3 line-clamp-2">
-                  {match.description}
-                </p>
+                  {/* Footer Actions */}
+                  <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                    {match.price && (
+                      <div className="flex items-center gap-1">
+                        <DollarSign className="w-4 h-4 text-green-600" />
+                        <span className="font-bold text-green-600 text-sm">${match.price}</span>
+                      </div>
+                    )}
 
-                <div className="flex items-center justify-between">
-                  <Badge variant="success" glass>
-                    <Star size={12} />
-                    {match.score}% Match
-                  </Badge>
-
-                  <Button
-                    size="sm"
-                    variant="default"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onAccept?.(match.id);
-                    }}
-                  >
-                    Accept
-                  </Button>
-                </div>
-              </motion.div>
-            ))}
+                    <div className="flex items-center gap-2 ml-auto">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs border-slate-300 hover:border-primary-500 hover:text-primary-600"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onView?.(match.id);
+                        }}
+                      >
+                        View
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="text-xs bg-primary-600 hover:bg-primary-700 text-white shadow-md gap-1"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onAccept?.(match.id);
+                        }}
+                      >
+                        Accept
+                        <ArrowRight className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
 
             {matches.length > 3 && (
-              <Button variant="ghost" className="w-full" onClick={onViewAll}>
-                View All Matches
+              <Button
+                variant="outline"
+                className="w-full border-2 border-dashed border-primary-300 hover:border-primary-500 hover:bg-primary-50 text-primary-600 font-semibold gap-2"
+                onClick={onViewAll}
+              >
+                View All {matches.length} Matches
+                <TrendingUp className="w-4 h-4" />
               </Button>
             )}
           </motion.div>

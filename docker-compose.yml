@@ -60,8 +60,8 @@ services:
   # ===== Backend API =====
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: backend/Dockerfile.dev
     container_name: carrylink_backend
     restart: unless-stopped
     depends_on:
@@ -73,6 +73,7 @@ services:
         condition: service_started
     environment:
       NODE_ENV: development
+      NODE_OPTIONS: --preserve-symlinks
       DATABASE_URL: postgresql://carrylink:carrylink_secret@postgres:5432/carrylink?schema=public
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -98,6 +99,7 @@ services:
       - "3001:3001"
     volumes:
       - ./backend:/app
+      - ./packages/shared:/packages/shared
       - /app/node_modules
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost:3001/api/health"]
@@ -111,8 +113,8 @@ services:
   # ===== Frontend Web App =====
   frontend:
     build:
-      context: ./apps/web
-      dockerfile: Dockerfile.dev
+      context: .
+      dockerfile: apps/web/Dockerfile.dev
     container_name: carrylink_frontend
     restart: unless-stopped
     depends_on:
@@ -125,9 +127,10 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./apps/web:/app
-      - /app/node_modules
-      - /app/.next
+      - ./apps/web:/workspace/apps/web
+      - ./packages/shared:/workspace/packages/shared
+      - /workspace/apps/web/node_modules
+      - /workspace/apps/web/.next
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000"]
       interval: 10s

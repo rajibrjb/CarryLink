@@ -5,7 +5,7 @@ import { useController, useFormContext } from 'react-hook-form';
 import { Input, type InputProps } from '../ui/input';
 import { cn } from '@/lib/utils';
 
-interface FormFieldProps extends InputProps {
+interface FormFieldProps extends Omit<InputProps, 'error'> {
   label?: string;
   hint?: string;
   required?: boolean;

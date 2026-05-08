@@ -5,7 +5,13 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import api from '@/lib/api';
+import { unwrapApiData } from '@/lib/api-response';
 import { useAuthStore } from '@/store/auth';
+
+type AuthTokens = {
+  accessToken: string;
+  refreshToken: string;
+};
 
 export default function LoginPage() {
   const router = useRouter();
@@ -23,14 +29,14 @@ export default function LoginPage() {
 
     try {
       const response = await api.post('/auth/login', { email, password });
-      const { accessToken, refreshToken } = response.data;
+      const { accessToken, refreshToken } = unwrapApiData<AuthTokens>(response.data);
 
       // Store tokens in Zustand FIRST (so API client can use them)
       setTokens(accessToken, refreshToken);
 
       // Get user profile (token is now available in API client)
       const profileResponse = await api.get('/users/me');
-      setAuth(profileResponse.data, accessToken, refreshToken);
+      setAuth(unwrapApiData(profileResponse.data), accessToken, refreshToken);
 
       // Redirect to dashboard
       router.push('/dashboard');

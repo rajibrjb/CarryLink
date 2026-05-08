@@ -1,129 +1,263 @@
 import { Test } from '@nestjs/testing';
 import { AuthService } from './auth.service';
-import { JwtService }  from '@nestjs/jwt';
-import { PrismaService } from '../../core/database/prisma.service';
+import { JwtService } from '@nestjs/jwt';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { IUserRepository } from '../users/interfaces/user-repository.interface';
+import { TokenService } from './services/token.service';
+import { UserValidationService } from './services/user-validation.service';
 import * as bcrypt from 'bcryptjs';
 
 describe('AuthService', () => {
   let service: AuthService;
-  let prisma: jest.Mocked<PrismaService>;
-  let jwt: jest.Mocked<JwtService>;
+  let repository: jest.Mocked<IUserRepository>;
+  let tokenService: jest.Mocked<TokenService>;
+  let userValidation: jest.Mocked<UserValidationService>;
 
   beforeEach(async () => {
+    const mockRepository: jest.Mocked<IUserRepository> = {
+      findOne: jest.fn(),
+      updateProfile: jest.fn(),
+      findForRatingUpdate: jest.fn(),
+      updateRating: jest.fn(),
+      findByEmail: jest.fn(),
+      create: jest.fn(),
+      findForValidation: jest.fn(),
+      updateKYCStatus: jest.fn(),
+    };
+
+    const mockTokenService = {
+      generateTokenPair: jest.fn(),
+      verifyRefreshToken: jest.fn(),
+    };
+
+    const mockUserValidation = {
+      validateUserActive: jest.fn(),
+      getUserForAuth: jest.fn(),
+    };
+
+    const mockJwtService = {
+      sign: jest.fn(),
+      signAsync: jest.fn(),
+      verify: jest.fn(),
+      verifyAsync: jest.fn(),
+    };
+
     const module = await Test.createTestingModule({
       providers: [
         AuthService,
         {
-          provide: JwtService,
-          useValue: {
-            sign: jest.fn().mockReturnValue('token')
-          }
+          provide: 'IUserRepository',
+          useValue: mockRepository,
         },
         {
-          provide: PrismaService,
-          useValue: {
-            user: {
-              findUnique: jest.fn(),
-              create: jest.fn(),
-            }
-          }
+          provide: TokenService,
+          useValue: mockTokenService,
+        },
+        {
+          provide: UserValidationService,
+          useValue: mockUserValidation,
+        },
+        {
+          provide: JwtService,
+          useValue: mockJwtService,
         },
       ],
     }).compile();
 
     service = module.get(AuthService);
-    prisma  = module.get(PrismaService);
-    jwt = module.get(JwtService);
+    repository = module.get('IUserRepository');
+    tokenService = module.get(TokenService);
+    userValidation = module.get(UserValidationService);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
   });
 
   describe('register', () => {
     it('creates user and returns tokens when email is new', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.user.create as jest.Mock).mockResolvedValue({
+      repository.findByEmail.mockResolvedValue(null);
+      repository.create.mockResolvedValue({
         id: 'u1',
-        email: 'a@b.com'
+        email: 'a@b.com',
+        passwordHash: 'hashed',
+        fullName: 'Alice',
+        phone: null,
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'PENDING',
+        kycProviderRef: null,
+        rating: 0,
+        totalReviews: 0,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      tokenService.generateTokenPair.mockResolvedValue({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
       });
 
       const result = await service.register({
         email: 'a@b.com',
         password: 'pass123',
         fullName: 'Alice',
-        phone: null
+        phone: null,
       });
 
-      expect(result).toHaveProperty('accessToken');
-      expect(result).toHaveProperty('refreshToken');
-      expect(prisma.user.create).toHaveBeenCalled();
+      expect(result).toEqual({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
+      });
+      expect(repository.findByEmail).toHaveBeenCalledWith('a@b.com');
+      expect(repository.create).toHaveBeenCalled();
+      expect(tokenService.generateTokenPair).toHaveBeenCalledWith('u1', 'a@b.com');
     });
 
     it('throws ConflictException when email already exists', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue({ id: 'existing' });
-
-      await expect(service.register({
+      repository.findByEmail.mockResolvedValue({
+        id: 'existing',
         email: 'a@b.com',
-        password: 'pass',
-        fullName: 'Alice',
-        phone: null
-      })).rejects.toThrow(ConflictException);
+        passwordHash: 'hash',
+        fullName: 'Existing User',
+        phone: null,
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'PENDING',
+        kycProviderRef: null,
+        rating: 0,
+        totalReviews: 0,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      await expect(
+        service.register({
+          email: 'a@b.com',
+          password: 'pass',
+          fullName: 'Alice',
+          phone: null,
+        }),
+      ).rejects.toThrow(ConflictException);
+      await expect(
+        service.register({
+          email: 'a@b.com',
+          password: 'pass',
+          fullName: 'Alice',
+          phone: null,
+        }),
+      ).rejects.toThrow('Email already registered');
     });
 
     it('hashes password before storing', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.user.create as jest.Mock).mockResolvedValue({
+      repository.findByEmail.mockResolvedValue(null);
+      repository.create.mockResolvedValue({
         id: 'u1',
-        email: 'a@b.com'
+        email: 'a@b.com',
+        passwordHash: 'hashed',
+        fullName: 'Alice',
+        phone: null,
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'PENDING',
+        kycProviderRef: null,
+        rating: 0,
+        totalReviews: 0,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      tokenService.generateTokenPair.mockResolvedValue({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
       });
 
       await service.register({
         email: 'a@b.com',
         password: 'plainPassword',
         fullName: 'Alice',
-        phone: null
+        phone: null,
       });
 
-      const createCall = (prisma.user.create as jest.Mock).mock.calls[0][0];
-      expect(createCall.data.passwordHash).toBeDefined();
-      expect(createCall.data.passwordHash).not.toBe('plainPassword');
+      const createCall = repository.create.mock.calls[0][0];
+      expect(createCall.passwordHash).toBeDefined();
+      expect(createCall.passwordHash).not.toBe('plainPassword');
+      // Verify it's actually a bcrypt hash
+      const isValidHash = await bcrypt.compare('plainPassword', createCall.passwordHash);
+      expect(isValidHash).toBe(true);
     });
 
     it('includes phone number when provided', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.user.create as jest.Mock).mockResolvedValue({
+      repository.findByEmail.mockResolvedValue(null);
+      repository.create.mockResolvedValue({
         id: 'u1',
-        email: 'a@b.com'
+        email: 'a@b.com',
+        passwordHash: 'hashed',
+        fullName: 'Alice',
+        phone: '+1234567890',
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'PENDING',
+        kycProviderRef: null,
+        rating: 0,
+        totalReviews: 0,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      tokenService.generateTokenPair.mockResolvedValue({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
       });
 
       await service.register({
         email: 'a@b.com',
         password: 'pass123',
         fullName: 'Alice',
-        phone: '+1234567890'
+        phone: '+1234567890',
       });
 
-      const createCall = (prisma.user.create as jest.Mock).mock.calls[0][0];
-      expect(createCall.data.phone).toBe('+1234567890');
+      const createCall = repository.create.mock.calls[0][0];
+      expect(createCall.phone).toBe('+1234567890');
     });
 
     it('generates both access and refresh tokens', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.user.create as jest.Mock).mockResolvedValue({
+      repository.findByEmail.mockResolvedValue(null);
+      repository.create.mockResolvedValue({
         id: 'u1',
-        email: 'a@b.com'
+        email: 'a@b.com',
+        passwordHash: 'hashed',
+        fullName: 'Alice',
+        phone: null,
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'PENDING',
+        kycProviderRef: null,
+        rating: 0,
+        totalReviews: 0,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
-
-      (jwt.sign as jest.Mock)
-        .mockReturnValueOnce('access_token')
-        .mockReturnValueOnce('refresh_token');
+      tokenService.generateTokenPair.mockResolvedValue({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
+      });
 
       const result = await service.register({
         email: 'a@b.com',
         password: 'pass123',
         fullName: 'Alice',
-        phone: null
+        phone: null,
       });
 
-      expect(jwt.sign).toHaveBeenCalledTimes(2);
+      expect(tokenService.generateTokenPair).toHaveBeenCalledTimes(1);
       expect(result.accessToken).toBe('access_token');
       expect(result.refreshToken).toBe('refresh_token');
     });
@@ -131,112 +265,156 @@ describe('AuthService', () => {
 
   describe('login', () => {
     it('throws UnauthorizedException for unknown email', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
+      repository.findForValidation.mockResolvedValue(null);
 
-      await expect(service.login('no@one.com', 'pass'))
-        .rejects.toThrow(UnauthorizedException);
+      await expect(service.login('no@one.com', 'pass')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      await expect(service.login('no@one.com', 'pass')).rejects.toThrow(
+        'Invalid credentials',
+      );
     });
 
     it('throws UnauthorizedException for wrong password', async () => {
       const hashedPassword = await bcrypt.hash('correct', 12);
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      repository.findForValidation.mockResolvedValue({
         id: 'u1',
         email: 'a@b.com',
-        passwordHash: hashedPassword
+        passwordHash: hashedPassword,
+        fullName: 'Alice',
+        phone: null,
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'VERIFIED',
+        kycProviderRef: null,
+        rating: 4.5,
+        totalReviews: 10,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
 
-      await expect(service.login('a@b.com', 'wrong'))
-        .rejects.toThrow(UnauthorizedException);
+      await expect(service.login('a@b.com', 'wrong')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      await expect(service.login('a@b.com', 'wrong')).rejects.toThrow(
+        'Invalid credentials',
+      );
     });
 
     it('returns tokens for valid credentials', async () => {
       const hashedPassword = await bcrypt.hash('correct', 12);
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      repository.findForValidation.mockResolvedValue({
         id: 'u1',
         email: 'a@b.com',
-        passwordHash: hashedPassword
+        passwordHash: hashedPassword,
+        fullName: 'Alice',
+        phone: null,
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'VERIFIED',
+        kycProviderRef: null,
+        rating: 4.5,
+        totalReviews: 10,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       });
-
-      (jwt.sign as jest.Mock)
-        .mockReturnValueOnce('access_token')
-        .mockReturnValueOnce('refresh_token');
+      tokenService.generateTokenPair.mockResolvedValue({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
+      });
 
       const result = await service.login('a@b.com', 'correct');
 
-      expect(result).toHaveProperty('accessToken', 'access_token');
-      expect(result).toHaveProperty('refreshToken', 'refresh_token');
+      expect(result).toEqual({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
+      });
     });
 
-    it('generates tokens with correct payload', async () => {
+    it('generates tokens with correct user ID and email', async () => {
       const hashedPassword = await bcrypt.hash('correct', 12);
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
+      repository.findForValidation.mockResolvedValue({
         id: 'u1',
         email: 'a@b.com',
-        passwordHash: hashedPassword
+        passwordHash: hashedPassword,
+        fullName: 'Alice',
+        phone: null,
+        avatarUrl: null,
+        bio: null,
+        kycStatus: 'VERIFIED',
+        kycProviderRef: null,
+        rating: 4.5,
+        totalReviews: 10,
+        isActive: true,
+        stripeAccountId: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      tokenService.generateTokenPair.mockResolvedValue({
+        accessToken: 'access_token',
+        refreshToken: 'refresh_token',
       });
 
       await service.login('a@b.com', 'correct');
 
-      expect(jwt.sign).toHaveBeenCalledWith(
-        { sub: 'u1', email: 'a@b.com' },
-        expect.any(Object)
-      );
-    });
-
-    it('uses different secrets for access and refresh tokens', async () => {
-      const hashedPassword = await bcrypt.hash('correct', 12);
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue({
-        id: 'u1',
-        email: 'a@b.com',
-        passwordHash: hashedPassword
-      });
-
-      await service.login('a@b.com', 'correct');
-
-      const calls = (jwt.sign as jest.Mock).mock.calls;
-      expect(calls[0][1]).toEqual({ expiresIn: '15m' });
-      expect(calls[1][1]).toMatchObject({
-        expiresIn: '7d',
-        secret: process.env.JWT_REFRESH_SECRET
-      });
+      expect(tokenService.generateTokenPair).toHaveBeenCalledWith('u1', 'a@b.com');
     });
   });
 
-  describe('signTokens (private method - tested via register/login)', () => {
-    it('sets access token expiry to 15 minutes', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.user.create as jest.Mock).mockResolvedValue({
-        id: 'u1',
-        email: 'a@b.com'
-      });
-
-      await service.register({
+  describe('refreshTokens', () => {
+    it('returns new tokens when refresh token is valid and user is active', async () => {
+      tokenService.verifyRefreshToken.mockResolvedValue({
+        sub: 'u1',
         email: 'a@b.com',
-        password: 'pass123',
-        fullName: 'Alice',
-        phone: null
+      });
+      userValidation.validateUserActive.mockResolvedValue(true);
+      tokenService.generateTokenPair.mockResolvedValue({
+        accessToken: 'new_access_token',
+        refreshToken: 'new_refresh_token',
       });
 
-      const accessTokenCall = (jwt.sign as jest.Mock).mock.calls[0];
-      expect(accessTokenCall[1]).toEqual({ expiresIn: '15m' });
+      const result = await service.refreshTokens('valid_refresh_token');
+
+      expect(result).toEqual({
+        accessToken: 'new_access_token',
+        refreshToken: 'new_refresh_token',
+      });
+      expect(tokenService.verifyRefreshToken).toHaveBeenCalledWith(
+        'valid_refresh_token',
+      );
+      expect(userValidation.validateUserActive).toHaveBeenCalledWith('u1');
+      expect(tokenService.generateTokenPair).toHaveBeenCalledWith('u1', 'a@b.com');
     });
 
-    it('sets refresh token expiry to 7 days', async () => {
-      (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
-      (prisma.user.create as jest.Mock).mockResolvedValue({
-        id: 'u1',
-        email: 'a@b.com'
-      });
+    it('throws when refresh token is invalid', async () => {
+      tokenService.verifyRefreshToken.mockRejectedValue(
+        new UnauthorizedException('Invalid refresh token'),
+      );
 
-      await service.register({
+      await expect(service.refreshTokens('invalid_token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+    });
+
+    it('throws when user is not active', async () => {
+      tokenService.verifyRefreshToken.mockResolvedValue({
+        sub: 'u1',
         email: 'a@b.com',
-        password: 'pass123',
-        fullName: 'Alice',
-        phone: null
       });
+      userValidation.validateUserActive.mockRejectedValue(
+        new UnauthorizedException('User is not active'),
+      );
 
-      const refreshTokenCall = (jwt.sign as jest.Mock).mock.calls[1];
-      expect(refreshTokenCall[1]).toMatchObject({ expiresIn: '7d' });
+      await expect(service.refreshTokens('valid_refresh_token')).rejects.toThrow(
+        UnauthorizedException,
+      );
+      await expect(service.refreshTokens('valid_refresh_token')).rejects.toThrow(
+        'User is not active',
+      );
     });
   });
 });

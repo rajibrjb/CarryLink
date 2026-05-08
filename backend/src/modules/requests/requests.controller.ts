@@ -11,12 +11,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { CreateRequestDto, UpdateRequestDto } from '@carryspace/shared';
+import { CreateRequestDto, UpdateRequestDto, FindAllRequestsDto } from '@carryspace/shared';
 import { RequestsService } from './requests.service';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
 import { KycGuard } from '../../core/guards/kyc.guard';
 import { BaseController } from '../../core/controllers/base.controller';
-import { RequestStatus } from '@prisma/client';
 
 @ApiTags('requests')
 @Controller('requests')
@@ -37,15 +36,19 @@ export class RequestsController extends BaseController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all requests with optional filters' })
-  @ApiResponse({ status: 200, description: 'List of requests' })
-  async findAll(
-    @Query('pickupCity') pickupCity?: string,
-    @Query('dropoffCity') dropoffCity?: string,
-    @Query('status') status?: RequestStatus,
-  ) {
-    const requests = await this.requestsService.findAll({ pickupCity, dropoffCity, status });
-    return this.success(requests);
+  @ApiOperation({ summary: 'Get all requests with pagination, filtering, and sorting' })
+  @ApiResponse({ status: 200, description: 'Paginated list of requests' })
+  async findAll(@Query() query: FindAllRequestsDto) {
+    const { page = 1, limit = 10, sortBy, sortOrder, ...filters } = query;
+
+    const result = await this.requestsService.findAllPaginated(
+      page,
+      limit,
+      filters,
+      { sortBy, sortOrder }
+    );
+
+    return this.successPaginated(result.data, result.page, result.limit, result.total);
   }
 
   @Get('my')

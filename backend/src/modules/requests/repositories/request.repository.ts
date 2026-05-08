@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../core/database/prisma.service';
-import { CreateRequestDto, UpdateRequestDto } from '@carryspace/shared';
+import { BaseRepository } from '../../../core/repositories/base.repository';
+import { CreateRequestDto, UpdateRequestDto, RequestSortBy, SortOrder } from '@carryspace/shared';
 import { Request, RequestStatus } from '@prisma/client';
 import { IRequestRepository } from '../interfaces/request-repository.interface';
 
@@ -16,12 +17,60 @@ const REQUEST_SELECT = {
   },
 };
 
-@Injectable()
-export class RequestRepository implements IRequestRepository {
-  constructor(private readonly prisma: PrismaService) {}
+interface RequestFilters {
+  pickupCity?: string;
+  dropoffCity?: string;
+  status?: RequestStatus | string;
+}
 
+@Injectable()
+export class RequestRepository
+  extends BaseRepository<Request & { sender: any }, CreateRequestDto, UpdateRequestDto, RequestFilters>
+  implements IRequestRepository
+{
+  constructor(prisma: PrismaService) {
+    super(prisma, {
+      modelName: 'request',
+      include: REQUEST_SELECT,
+      defaultOrderBy: { neededBy: 'asc' },
+    });
+  }
+
+  /**
+   * Build where clause with case-insensitive city search
+   */
+  protected buildWhereClause(filters?: RequestFilters): any {
+    if (!filters) return {};
+
+    return {
+      ...(filters.pickupCity && {
+        pickupCity: { contains: filters.pickupCity, mode: 'insensitive' },
+      }),
+      ...(filters.dropoffCity && {
+        dropoffCity: { contains: filters.dropoffCity, mode: 'insensitive' },
+      }),
+      ...(filters.status && { status: filters.status }),
+    };
+  }
+
+  /**
+   * Build order by clause with request-specific sort fields
+   */
+  protected buildOrderByClause(sort?: {
+    sortBy?: string | RequestSortBy;
+    sortOrder?: 'asc' | 'desc' | SortOrder;
+  }): any {
+    if (sort?.sortBy) {
+      return { [sort.sortBy]: sort.sortOrder || 'asc' };
+    }
+    return { neededBy: 'asc' };
+  }
+
+  /**
+   * Create a new request
+   */
   async create(userId: string, dto: CreateRequestDto): Promise<Request & { sender: any }> {
-    return this.prisma.request.create({
+    return this.model.create({
       data: {
         senderId: userId,
         pickupCity: dto.pickupCity,
@@ -49,53 +98,20 @@ export class RequestRepository implements IRequestRepository {
     });
   }
 
-  async findAll(filters?: {
-    pickupCity?: string;
-    dropoffCity?: string;
-    status?: RequestStatus;
-  }): Promise<(Request & { sender: any })[]> {
-    return this.prisma.request.findMany({
-      where: {
-        ...(filters?.pickupCity && {
-          pickupCity: { contains: filters.pickupCity, mode: 'insensitive' },
-        }),
-        ...(filters?.dropoffCity && {
-          dropoffCity: { contains: filters.dropoffCity, mode: 'insensitive' },
-        }),
-        ...(filters?.status && { status: filters.status }),
-      },
-      include: REQUEST_SELECT,
-      orderBy: { neededBy: 'asc' },
-    });
-  }
-
-  async findById(id: string): Promise<Request & { sender: any }> {
-    return this.prisma.request.findUnique({
-      where: { id },
-      include: REQUEST_SELECT,
-    });
-  }
-
+  /**
+   * Find requests by sender user ID
+   */
   async findByUserId(userId: string): Promise<(Request & { sender: any })[]> {
-    return this.prisma.request.findMany({
+    return this.model.findMany({
       where: { senderId: userId },
       orderBy: { neededBy: 'desc' },
       include: REQUEST_SELECT,
     });
   }
 
-  async update(id: string, dto: UpdateRequestDto): Promise<Request & { sender: any }> {
-    return this.prisma.request.update({
-      where: { id },
-      data: dto,
-      include: REQUEST_SELECT,
-    });
-  }
-
-  async delete(id: string): Promise<void> {
-    await this.prisma.request.delete({ where: { id } });
-  }
-
+  /**
+   * Get job offers for a request
+   */
   async getJobOffers(requestId: string): Promise<any[]> {
     return this.prisma.job.findMany({
       where: { requestId },
@@ -126,13 +142,5 @@ export class RequestRepository implements IRequestRepository {
       },
       orderBy: { createdAt: 'desc' },
     });
-  }
-
-  async exists(id: string): Promise<boolean> {
-    const request = await this.prisma.request.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    return !!request;
   }
 }

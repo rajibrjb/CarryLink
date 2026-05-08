@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, ForbiddenException, Inject } from '@nestjs/common';
-import { CreateTripDto, UpdateTripDto } from '@carryspace/shared';
-import { TripStatus } from '@prisma/client';
+import { CreateTripDto, UpdateTripDto, PaginatedResult, TripSortBy, SortOrder } from '@carryspace/shared';
+import { TripStatus, Trip } from '@prisma/client';
 import { ITripRepository } from './interfaces/trip-repository.interface';
 
 @Injectable()
@@ -20,6 +20,22 @@ export class TripsService {
     status?: TripStatus;
   }) {
     return this.tripRepository.findAll(filters);
+  }
+
+  async findAllPaginated(
+    page: number,
+    limit: number,
+    filters?: {
+      originCity?: string;
+      destCity?: string;
+      status?: string;
+    },
+    sort?: {
+      sortBy?: TripSortBy;
+      sortOrder?: SortOrder;
+    }
+  ): Promise<PaginatedResult<Trip & { traveler: any }>> {
+    return this.tripRepository.findAllPaginated(page, limit, filters, sort);
   }
 
   async findOne(id: string) {

@@ -10,7 +10,7 @@ import { MatchingRepository } from './repositories/matching.repository';
   providers: [
     MatchingService,
     RecommendationService,
-    MatchingRepository,
+    { provide: 'IMatchingRepository', useClass: MatchingRepository },
   ],
   exports: [MatchingService],
 })

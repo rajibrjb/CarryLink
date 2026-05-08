@@ -8,6 +8,7 @@ import { TripsModule } from './modules/trips/trips.module';
 import { RequestsModule } from './modules/requests/requests.module';
 import { UsersModule } from './modules/users/users.module';
 import { JobsModule } from './modules/jobs/jobs.module';
+import { JobOffersModule } from './modules/job-offers/job-offers.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
@@ -33,6 +34,7 @@ import { HealthController } from './health.controller';
     RequestsModule,
     UsersModule,
     JobsModule,
+    JobOffersModule,
     PaymentsModule,
     ChatModule,
     ReviewsModule,

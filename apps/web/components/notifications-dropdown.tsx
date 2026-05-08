@@ -27,14 +27,14 @@ export function NotificationsDropdown() {
   // Fetch notifications when dropdown opens
   useEffect(() => {
     if (open && token) {
-      fetchNotifications(token);
+      fetchNotifications();
     }
   }, [open, token, fetchNotifications]);
 
   // Fetch unread count on mount
   useEffect(() => {
     if (token) {
-      fetchUnreadCount(token);
+      fetchUnreadCount();
     }
   }, [token, fetchUnreadCount]);
 
@@ -48,7 +48,7 @@ export function NotificationsDropdown() {
 
     // Mark as read
     if (!notification.readAt) {
-      await markAsRead(notification.id, token);
+      await markAsRead(notification.id);
     }
 
     // Navigate based on notification type
@@ -66,7 +66,7 @@ export function NotificationsDropdown() {
 
   const handleMarkAllRead = async () => {
     if (!token) return;
-    await markAllAsRead(token);
+    await markAllAsRead();
   };
 
   const displayNotifications = notifications.slice(0, 10);

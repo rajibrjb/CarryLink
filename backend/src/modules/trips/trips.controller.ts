@@ -12,12 +12,11 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagger';
-import { CreateTripDto, UpdateTripDto } from '@carryspace/shared';
+import { CreateTripDto, UpdateTripDto, FindAllTripsDto } from '@carryspace/shared';
 import { TripsService } from './trips.service';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
 import { KycGuard } from '../../core/guards/kyc.guard';
 import { BaseController } from '../../core/controllers/base.controller';
-import { TripStatus } from '@prisma/client';
 
 @ApiTags('trips')
 @Controller('trips')
@@ -38,15 +37,19 @@ export class TripsController extends BaseController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Get all trips with optional filters' })
-  @ApiResponse({ status: 200, description: 'List of trips' })
-  async findAll(
-    @Query('originCity') originCity?: string,
-    @Query('destCity') destCity?: string,
-    @Query('status') status?: TripStatus,
-  ) {
-    const trips = await this.tripsService.findAll({ originCity, destCity, status });
-    return this.success(trips);
+  @ApiOperation({ summary: 'Get all trips with pagination, filtering, and sorting' })
+  @ApiResponse({ status: 200, description: 'Paginated list of trips' })
+  async findAll(@Query() query: FindAllTripsDto) {
+    const { page = 1, limit = 10, sortBy, sortOrder, ...filters } = query;
+
+    const result = await this.tripsService.findAllPaginated(
+      page,
+      limit,
+      filters,
+      { sortBy, sortOrder }
+    );
+
+    return this.successPaginated(result.data, result.page, result.limit, result.total);
   }
 
   @Get('my')

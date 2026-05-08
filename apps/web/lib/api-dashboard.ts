@@ -1,6 +1,5 @@
-import axios from 'axios';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api';
+import { api } from './api';
+import { unwrapApiData } from './api-response';
 
 export interface DashboardStats {
   activeTrips: number;
@@ -33,8 +32,8 @@ export const dashboardAPI = {
   // Get user dashboard statistics
   getStats: async (): Promise<DashboardStats> => {
     try {
-      const response = await axios.get(`${API_URL}/users/me/stats`);
-      return response.data;
+      const response = await api.get('/users/me/stats');
+      return unwrapApiData(response.data);
     } catch (error) {
       console.error('Failed to fetch dashboard stats:', error);
       throw error;
@@ -44,10 +43,10 @@ export const dashboardAPI = {
   // Get recommended matches for user
   getRecommendedMatches: async (limit: number = 5): Promise<RecommendedMatch[]> => {
     try {
-      const response = await axios.get(`${API_URL}/matching/recommendations`, {
+      const response = await api.get('/matching/recommendations', {
         params: { limit },
       });
-      return response.data;
+      return unwrapApiData(response.data);
     } catch (error) {
       console.error('Failed to fetch recommended matches:', error);
       return [];
@@ -57,10 +56,10 @@ export const dashboardAPI = {
   // Get recent activity
   getActivity: async (limit: number = 10): Promise<Activity[]> => {
     try {
-      const response = await axios.get(`${API_URL}/users/me/activity`, {
+      const response = await api.get('/users/me/activity', {
         params: { limit },
       });
-      return response.data;
+      return unwrapApiData(response.data);
     } catch (error) {
       console.error('Failed to fetch activity:', error);
       return [];
@@ -70,10 +69,10 @@ export const dashboardAPI = {
   // Get earnings data for chart
   getEarningsData: async (period: 'week' | 'month' | 'year' = 'week') => {
     try {
-      const response = await axios.get(`${API_URL}/users/me/earnings`, {
+      const response = await api.get('/users/me/earnings', {
         params: { period },
       });
-      return response.data;
+      return unwrapApiData(response.data);
     } catch (error) {
       console.error('Failed to fetch earnings data:', error);
       return [];

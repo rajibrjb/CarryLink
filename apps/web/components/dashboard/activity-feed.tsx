@@ -38,7 +38,12 @@ const ActivityFeed: React.FC<ActivityFeedProps> = ({
           </div>
         ) : activities.length > 0 ? (
           <>
-            <Timeline items={activities} onClick={(item) => onViewDetails?.(item.id)} />
+            <Timeline
+              items={activities.map((item) => ({
+                ...item,
+                onClick: () => onViewDetails?.(item.id),
+              }))}
+            />
             {onLoadMore && (
               <Button variant="ghost" className="w-full mt-4" onClick={onLoadMore}>
                 Load More

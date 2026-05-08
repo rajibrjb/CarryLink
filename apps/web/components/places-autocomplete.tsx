@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { api } from '@/lib/api';
+import { unwrapApiData } from '@/lib/api-response';
 import { Toast } from './toast';
 import { Country, City } from 'country-state-city';
 
@@ -94,7 +95,7 @@ export function PlacesAutocomplete({
         params: { input },
       });
 
-      setPredictions(response.data || []);
+      setPredictions(unwrapApiData(response.data) || []);
       setShowDropdown(true);
     } catch (err: any) {
       console.error('Error fetching predictions:', err);
@@ -151,7 +152,7 @@ export function PlacesAutocomplete({
         params: { placeId },
       });
 
-      onPlaceSelect(response.data);
+      onPlaceSelect(unwrapApiData(response.data));
       setShowDropdown(false);
     } catch (err) {
       console.error('Error fetching place details:', err);

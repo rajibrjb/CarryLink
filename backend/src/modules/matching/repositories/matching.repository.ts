@@ -1,19 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../core/database/prisma.service';
+import {
+  IMatchingRepository,
+  RecommendedMatch,
+} from '../interfaces/matching-repository.interface';
 
-export interface RecommendedMatch {
-  id: string;
-  title: string;
-  description: string;
-  score: number;
-  avatar?: string;
-  userName: string;
-  location: string;
-  price?: number;
-}
+// Re-export type for backward compatibility
+export type { RecommendedMatch };
 
 @Injectable()
-export class MatchingRepository {
+export class MatchingRepository implements IMatchingRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findRecommendationsForUser(userId: string, limit: number = 5): Promise<RecommendedMatch[]> {

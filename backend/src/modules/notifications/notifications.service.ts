@@ -1,6 +1,6 @@
 // backend/src/modules/notifications/notifications.service.ts
-import { Injectable, Logger } from '@nestjs/common';
-import { PrismaService } from '../../core/database/prisma.service';
+import { Injectable, Logger, Inject } from '@nestjs/common';
+import { INotificationRepository } from './interfaces/notification-repository.interface';
 import { EmailQueueService } from './email-queue.service';
 import { NotificationsGateway } from './notifications.gateway';
 import { ConfigService } from '@nestjs/config';
@@ -20,7 +20,8 @@ export class NotificationsService {
   private readonly frontendUrl: string;
 
   constructor(
-    private prisma: PrismaService,
+    @Inject('INotificationRepository')
+    private readonly notificationRepository: INotificationRepository,
     private emailQueue: EmailQueueService,
     private notificationsGateway: NotificationsGateway,
     private configService: ConfigService,
@@ -35,60 +36,34 @@ export class NotificationsService {
     body?: string,
     data?: any,
   ) {
-    const notification = await this.prisma.notification.create({
-      data: {
-        userId,
-        type,
-        title,
-        body,
-        data,
-      },
+    const notification = await this.notificationRepository.create({
+      userId,
+      type,
+      title,
+      body,
+      data,
     });
 
-    // Emit real-time notification via WebSocket
+    // Emit real-time notification via WebSocket (business logic stays in service)
     this.notificationsGateway.emitNotificationToUser(userId, notification);
 
     return notification;
   }
 
   async findUserNotifications(userId: string, unreadOnly = false) {
-    return this.prisma.notification.findMany({
-      where: {
-        userId,
-        ...(unreadOnly && { readAt: null }),
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 50, // Limit to recent 50
-    });
+    return this.notificationRepository.findByUser(userId, unreadOnly);
   }
 
   async markAsRead(notificationId: string, userId: string) {
-    return this.prisma.notification.updateMany({
-      where: {
-        id: notificationId,
-        userId, // Ensure user owns notification
-      },
-      data: { readAt: new Date() },
-    });
+    return this.notificationRepository.markAsRead(notificationId, userId);
   }
 
   async markAllAsRead(userId: string) {
-    return this.prisma.notification.updateMany({
-      where: {
-        userId,
-        readAt: null,
-      },
-      data: { readAt: new Date() },
-    });
+    return this.notificationRepository.markAllAsRead(userId);
   }
 
   async getUnreadCount(userId: string) {
-    return this.prisma.notification.count({
-      where: {
-        userId,
-        readAt: null,
-      },
-    });
+    return this.notificationRepository.getUnreadCount(userId);
   }
 
   // Helper methods for job state transition notifications
@@ -373,5 +348,105 @@ export class NotificationsService {
       emailData.html,
       emailData.text,
     );
+  }
+
+  // Job Offer Notifications
+  async notifyJobOfferCreated(offer: any) {
+    const { id, recipientId, initiator, recipient, proposedPrice, currency, request, trip } = offer;
+
+    // Create in-app notification for recipient
+    await this.create(
+      recipientId,
+      'job_offer_created',
+      'New Job Offer!',
+      `${initiator.fullName} created a job offer for you.`,
+      { jobOfferId: id },
+    );
+
+    // TODO: Send email notification
+  }
+
+  async notifyJobOfferAccepted(offer: any) {
+    const { id, initiatorId, initiator, recipient, proposedPrice, currency } = offer;
+
+    // Create in-app notification for initiator
+    await this.create(
+      initiatorId,
+      'job_offer_accepted',
+      'Job Offer Accepted!',
+      `${recipient.fullName} accepted your job offer!`,
+      { jobOfferId: id },
+    );
+
+    // TODO: Send email notification
+  }
+
+  async notifyJobOfferRejected(offer: any, message?: string) {
+    const { id, initiatorId, initiator, recipient } = offer;
+
+    // Create in-app notification for initiator
+    await this.create(
+      initiatorId,
+      'job_offer_rejected',
+      'Job Offer Declined',
+      `${recipient.fullName} declined your job offer.`,
+      { jobOfferId: id },
+    );
+
+    // TODO: Send email notification
+  }
+
+  async notifyJobOfferAutoRejected(offer: any) {
+    const { id, initiatorId, initiator, recipient } = offer;
+
+    // Create in-app notification for initiator
+    await this.create(
+      initiatorId,
+      'job_offer_auto_rejected',
+      'Job Offer Expired',
+      `Your job offer was automatically rejected because another offer was accepted.`,
+      { jobOfferId: id },
+    );
+
+    // TODO: Send email notification
+  }
+
+  async notifyJobOfferWithdrawn(offer: any) {
+    const { id, recipientId, initiator, recipient } = offer;
+
+    // Create in-app notification for recipient
+    await this.create(
+      recipientId,
+      'job_offer_withdrawn',
+      'Job Offer Withdrawn',
+      `${initiator.fullName} withdrew their job offer.`,
+      { jobOfferId: id },
+    );
+
+    // TODO: Send email notification
+  }
+
+  async notifyJobOfferExpired(offer: any) {
+    const { id, initiatorId, recipientId, initiator, recipient } = offer;
+
+    // Notify both parties
+    await Promise.all([
+      this.create(
+        initiatorId,
+        'job_offer_expired',
+        'Job Offer Expired',
+        `Your job offer to ${recipient.fullName} has expired.`,
+        { jobOfferId: id },
+      ),
+      this.create(
+        recipientId,
+        'job_offer_expired',
+        'Job Offer Expired',
+        `The job offer from ${initiator.fullName} has expired.`,
+        { jobOfferId: id },
+      ),
+    ]);
+
+    // TODO: Send email notifications to both parties
   }
 }

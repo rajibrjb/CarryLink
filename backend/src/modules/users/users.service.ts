@@ -1,27 +1,17 @@
 // backend/src/modules/users/users.service.ts
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../core/database/prisma.service';
+import { Injectable, NotFoundException, Inject } from '@nestjs/common';
+import { IUserRepository } from './interfaces/user-repository.interface';
+import { SubmitKYCDto } from './dto/submit-kyc.dto';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject('IUserRepository')
+    private readonly userRepository: IUserRepository,
+  ) {}
 
   async findOne(id: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        phone: true,
-        avatarUrl: true,
-        bio: true,
-        kycStatus: true,
-        rating: true,
-        totalReviews: true,
-        createdAt: true,
-      },
-    });
+    const user = await this.userRepository.findOne(id);
 
     if (!user) {
       throw new NotFoundException('User not found');
@@ -35,46 +25,54 @@ export class UsersService {
   }
 
   async updateProfile(userId: string, data: { fullName?: string; bio?: string; avatarUrl?: string }) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data,
-      select: {
-        id: true,
-        email: true,
-        fullName: true,
-        phone: true,
-        avatarUrl: true,
-        bio: true,
-        kycStatus: true,
-        rating: true,
-        totalReviews: true,
-        createdAt: true,
-      },
-    });
+    return this.userRepository.updateProfile(userId, data);
   }
 
   async updateRating(userId: string, newRating: number) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { rating: true, totalReviews: true },
-    });
+    const user = await this.userRepository.findForRatingUpdate(userId);
 
     if (!user) {
       throw new NotFoundException('User not found');
     }
 
-    // Calculate new average rating
+    // Calculate new average rating (business logic stays in service)
     const currentTotal = user.rating * user.totalReviews;
     const newTotal = currentTotal + newRating;
     const newTotalReviews = user.totalReviews + 1;
     const newAverageRating = newTotal / newTotalReviews;
 
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: {
-        rating: Math.round(newAverageRating * 100) / 100, // Round to 2 decimals
-        totalReviews: newTotalReviews,
-      },
-    });
+    return this.userRepository.updateRating(
+      userId,
+      Math.round(newAverageRating * 100) / 100, // Round to 2 decimals
+      newTotalReviews,
+    );
+  }
+
+  async submitKYC(userId: string, kycData: SubmitKYCDto) {
+    // Verify user exists
+    const user = await this.findOne(userId);
+
+    // In production, this would:
+    // 1. Validate KYC data format
+    // 2. Send data to KYC provider (Stripe Identity, Onfido, etc.)
+    // 3. Receive verification session ID from provider
+    // 4. Store the session ID as kycProviderRef
+    // 5. Provider webhook would later update kycStatus to VERIFIED or REJECTED
+
+    // For now, generate a mock reference ID
+    const kycProviderRef = `kyc_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+
+    // Update user's KYC status to PENDING
+    const updatedUser = await this.userRepository.updateKYCStatus(userId, kycProviderRef);
+
+    return {
+      message: 'KYC submission received successfully. Verification is in progress.',
+      kycStatus: updatedUser.kycStatus,
+      kycProviderRef,
+      // In production, you might return additional data like:
+      // - estimatedVerificationTime
+      // - requiredDocuments status
+      // - nextSteps
+    };
   }
 }

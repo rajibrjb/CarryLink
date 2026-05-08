@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { api } from '@/lib/api';
+import { unwrapApiData } from '@/lib/api-response';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -79,7 +80,7 @@ function NewRequestPageContent() {
         neededBy: new Date(data.neededBy).toISOString(),
       };
       const res = await api.post('/requests', payload);
-      return res.data;
+      return unwrapApiData(res.data);
     },
     onSuccess: (data) => {
       alert('Delivery request posted successfully!');

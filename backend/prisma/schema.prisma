@@ -45,6 +45,19 @@ enum JobStatus {
   CANCELLED
 }
 
+enum JobOfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  WITHDRAWN
+}
+
+enum JobOfferInitiatorType {
+  TRAVELER
+  SENDER
+}
+
 model User {
   id            String    @id @default(uuid())
   email         String    @unique
@@ -66,6 +79,8 @@ model User {
   requests      Request[]
   jobsAsTraveler Job[]    @relation("TravelerJobs")
   jobsAsSender  Job[]     @relation("SenderJobs")
+  jobOffersInitiated  JobOffer[] @relation("JobOfferInitiator")
+  jobOffersReceived   JobOffer[] @relation("JobOfferRecipient")
   sentMessages  Message[]
   reviewsGiven  Review[]  @relation("ReviewsGiven")
   reviewsReceived Review[] @relation("ReviewsReceived")
@@ -101,6 +116,7 @@ model Trip {
   updatedAt      DateTime   @updatedAt
 
   jobs           Job[]
+  jobOffers      JobOffer[]
 
   @@index([originCity, destCity, departureDate, status])
 }
@@ -134,6 +150,7 @@ model Request {
   updatedAt       DateTime      @updatedAt
 
   jobs            Job[]
+  jobOffers       JobOffer[]
 
   @@index([pickupCity, dropoffCity, neededBy, status])
 }
@@ -164,11 +181,41 @@ model Job {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
+  jobOffer         JobOffer?
   messages         Message[]
   review           Review?
 
   @@index([travelerId, status])
   @@index([senderId, status])
+}
+
+model JobOffer {
+  id              String                @id @default(uuid())
+  tripId          String
+  trip            Trip                  @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  requestId       String
+  request         Request               @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  initiatorId     String
+  initiator       User                  @relation("JobOfferInitiator", fields: [initiatorId], references: [id])
+  recipientId     String
+  recipient       User                  @relation("JobOfferRecipient", fields: [recipientId], references: [id])
+  initiatorType   JobOfferInitiatorType
+  proposedPrice   Float
+  currency        String                @default("USD")
+  message         String?
+  status          JobOfferStatus        @default(PENDING)
+  jobId           String?               @unique
+  job             Job?                  @relation(fields: [jobId], references: [id])
+  respondedAt     DateTime?
+  expiresAt       DateTime
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([tripId, status])
+  @@index([requestId, status])
+  @@index([initiatorId, status])
+  @@index([recipientId, status])
+  @@index([status, expiresAt])
 }
 
 model Message {

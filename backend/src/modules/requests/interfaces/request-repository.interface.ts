@@ -1,5 +1,5 @@
 import { Request, RequestStatus } from '@prisma/client';
-import { CreateRequestDto, UpdateRequestDto } from '@carryspace/shared';
+import { CreateRequestDto, UpdateRequestDto, PaginatedResult, RequestSortBy, SortOrder } from '@carryspace/shared';
 
 export interface IRequestRepository {
   /**
@@ -15,6 +15,23 @@ export interface IRequestRepository {
     dropoffCity?: string;
     status?: RequestStatus;
   }): Promise<(Request & { sender: any })[]>;
+
+  /**
+   * Find all requests with pagination and optional filters
+   */
+  findAllPaginated(
+    page: number,
+    limit: number,
+    filters?: {
+      pickupCity?: string;
+      dropoffCity?: string;
+      status?: string;
+    },
+    sort?: {
+      sortBy?: RequestSortBy;
+      sortOrder?: SortOrder;
+    }
+  ): Promise<PaginatedResult<Request & { sender: any }>>;
 
   /**
    * Find a request by ID

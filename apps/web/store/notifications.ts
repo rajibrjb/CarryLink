@@ -9,10 +9,10 @@ interface NotificationsState {
   error: string | null;
 
   // Actions
-  fetchNotifications: (token: string) => Promise<void>;
-  fetchUnreadCount: (token: string) => Promise<void>;
-  markAsRead: (notificationId: string, token: string) => Promise<void>;
-  markAllAsRead: (token: string) => Promise<void>;
+  fetchNotifications: () => Promise<void>;
+  fetchUnreadCount: () => Promise<void>;
+  markAsRead: (notificationId: string) => Promise<void>;
+  markAllAsRead: () => Promise<void>;
   addNotification: (notification: Notification) => void;
   clearNotifications: () => void;
 }
@@ -23,10 +23,10 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
   isLoading: false,
   error: null,
 
-  fetchNotifications: async (token: string) => {
+  fetchNotifications: async () => {
     set({ isLoading: true, error: null });
     try {
-      const notifications = await api.getNotifications(token);
+      const notifications = await api.getNotifications();
       const unreadCount = notifications.filter(n => !n.readAt).length;
       set({ notifications, unreadCount, isLoading: false });
     } catch (error: any) {
@@ -34,18 +34,18 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     }
   },
 
-  fetchUnreadCount: async (token: string) => {
+  fetchUnreadCount: async () => {
     try {
-      const unreadCount = await api.getUnreadCount(token);
+      const unreadCount = await api.getUnreadCount();
       set({ unreadCount });
     } catch (error: any) {
       console.error('Failed to fetch unread count:', error);
     }
   },
 
-  markAsRead: async (notificationId: string, token: string) => {
+  markAsRead: async (notificationId: string) => {
     try {
-      await api.markAsRead(notificationId, token);
+      await api.markAsRead(notificationId);
 
       set((state) => ({
         notifications: state.notifications.map((n) =>
@@ -58,9 +58,9 @@ export const useNotificationsStore = create<NotificationsState>((set, get) => ({
     }
   },
 
-  markAllAsRead: async (token: string) => {
+  markAllAsRead: async () => {
     try {
-      await api.markAllAsRead(token);
+      await api.markAllAsRead();
 
       set((state) => ({
         notifications: state.notifications.map((n) => ({

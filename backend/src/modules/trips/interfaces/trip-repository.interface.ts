@@ -1,5 +1,5 @@
 import { Trip, TripStatus } from '@prisma/client';
-import { CreateTripDto, UpdateTripDto } from '@carryspace/shared';
+import { CreateTripDto, UpdateTripDto, PaginatedResult, TripSortBy, SortOrder } from '@carryspace/shared';
 
 export interface ITripRepository {
   /**
@@ -15,6 +15,23 @@ export interface ITripRepository {
     destCity?: string;
     status?: TripStatus;
   }): Promise<(Trip & { traveler: any })[]>;
+
+  /**
+   * Find all trips with pagination and optional filters
+   */
+  findAllPaginated(
+    page: number,
+    limit: number,
+    filters?: {
+      originCity?: string;
+      destCity?: string;
+      status?: string;
+    },
+    sort?: {
+      sortBy?: TripSortBy;
+      sortOrder?: SortOrder;
+    }
+  ): Promise<PaginatedResult<Trip & { traveler: any }>>;
 
   /**
    * Find a trip by ID

@@ -12,34 +12,40 @@ import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth } from '@nestjs/swagg
 import { ReviewsService } from './reviews.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { JwtAuthGuard } from '../../core/guards/jwt-auth.guard';
+import { BaseController } from '../../core/controllers/base.controller';
 
 @ApiTags('reviews')
 @Controller('reviews')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
-export class ReviewsController {
-  constructor(private readonly reviewsService: ReviewsService) {}
+export class ReviewsController extends BaseController {
+  constructor(private readonly reviewsService: ReviewsService) {
+    super();
+  }
 
   @Post()
   @ApiOperation({ summary: 'Create a review for a completed job' })
   @ApiResponse({ status: 201, description: 'Review created successfully' })
   @ApiResponse({ status: 400, description: 'Job not completed or invalid' })
   @ApiResponse({ status: 409, description: 'Review already exists' })
-  create(@Request() req, @Body() createReviewDto: CreateReviewDto) {
-    return this.reviewsService.create(req.user.id, createReviewDto);
+  async create(@Request() req, @Body() createReviewDto: CreateReviewDto) {
+    const review = await this.reviewsService.create(req.user.id, createReviewDto);
+    return this.success(review);
   }
 
   @Get('user/:userId')
   @ApiOperation({ summary: 'Get reviews for a user' })
   @ApiResponse({ status: 200, description: 'User reviews' })
-  findByUser(@Param('userId') userId: string) {
-    return this.reviewsService.findByUser(userId);
+  async findByUser(@Param('userId') userId: string) {
+    const reviews = await this.reviewsService.findByUser(userId);
+    return this.success(reviews);
   }
 
   @Get('job/:jobId')
   @ApiOperation({ summary: 'Get review for a job' })
   @ApiResponse({ status: 200, description: 'Job review' })
-  findByJob(@Param('jobId') jobId: string) {
-    return this.reviewsService.findByJob(jobId);
+  async findByJob(@Param('jobId') jobId: string) {
+    const review = await this.reviewsService.findByJob(jobId);
+    return this.success(review);
   }
 }

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { Package2, Plane } from 'lucide-react';
 import { useAuthStore } from '@/store/auth';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/avatar';
@@ -32,10 +33,23 @@ export function Navbar() {
             whileHover={{ scale: 1.05 }}
             className="flex items-center"
           >
-            <Link href="/dashboard" className="flex items-center">
-              <span className="text-2xl font-bold bg-gradient-primary bg-clip-text text-transparent">
-                CarrySpace
-              </span>
+            <Link href="/dashboard" className="flex items-center gap-3 group">
+              <div className="relative">
+                {/* Logo Icon Container */}
+                <div className="w-10 h-10 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/30 group-hover:shadow-primary-500/50 transition-all duration-300">
+                  <Package2 className="w-5 h-5 text-white" strokeWidth={2.5} />
+                  <Plane className="w-3 h-3 text-white absolute top-1 right-1 rotate-45" />
+                </div>
+              </div>
+              {/* Brand Text */}
+              <div className="flex flex-col">
+                <span className="text-xl font-bold text-slate-900 group-hover:text-primary-600 transition-colors">
+                  CarrySpace
+                </span>
+                <span className="text-[10px] text-slate-500 font-medium tracking-wider uppercase">
+                  Connect • Ship • Travel
+                </span>
+              </div>
             </Link>
           </motion.div>
 
@@ -45,6 +59,7 @@ export function Navbar() {
               { href: '/dashboard', label: 'Dashboard' },
               { href: '/trips', label: 'Trips' },
               { href: '/requests', label: 'Requests' },
+              { href: '/matching', label: 'Matches' },
               { href: '/jobs', label: 'My Jobs' },
             ].map((link) => (
               <Link key={link.href} href={link.href}>

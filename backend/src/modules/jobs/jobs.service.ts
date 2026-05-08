@@ -53,6 +53,29 @@ export class JobsService {
     return job;
   }
 
+  /**
+   * Create a job from an accepted job offer
+   * Called internally when a job offer is accepted
+   */
+  async createFromOffer(offer: any) {
+    const platformFee = Math.round(offer.proposedPrice * this.PLATFORM_FEE_PERCENT * 100) / 100;
+    const travelerPayout = Math.round((offer.proposedPrice - platformFee) * 100) / 100;
+
+    const job = await this.jobRepository.create({
+      tripId: offer.tripId,
+      requestId: offer.requestId,
+      travelerId: offer.trip.travelerId,
+      senderId: offer.request.senderId,
+      agreedPrice: offer.proposedPrice,
+      platformFee,
+      travelerPayout,
+      currency: offer.currency,
+    });
+
+    // No notification here - JobOffersService handles it
+    return job;
+  }
+
   async findUserJobs(userId: string) {
     return this.jobRepository.findByUser(userId);
   }

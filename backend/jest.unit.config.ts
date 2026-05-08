@@ -13,7 +13,8 @@ const config: Config = {
     // Critical paths — 100% required
     './modules/jobs/job-state-machine.ts':    { lines: 100, functions: 100 },
     './modules/payments/escrow.service.ts':   { lines: 100, functions: 100 },
-    './modules/matching/matching.service.ts': { lines: 100, functions: 100 },
+    './modules/matching/matching.service.ts':         { lines: 100, functions: 100 },
+    './modules/payments/*':                           { lines: 100, functions: 100 },
   },
 };
 

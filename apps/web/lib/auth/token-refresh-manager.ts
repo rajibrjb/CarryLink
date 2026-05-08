@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { unwrapApiData } from '../api-response';
 import { tokenStorage } from './token-storage';
 import { authEvents, AuthEventType } from './auth-events';
 
@@ -37,12 +38,13 @@ class TokenRefreshManager {
 
     try {
       // Use direct axios to avoid interceptor loop
-      const response = await axios.post<TokenRefreshResponse>(
+      const response = await axios.post(
         `${API_URL}/auth/refresh`,
         { refreshToken }
       );
 
-      const { accessToken, refreshToken: newRefreshToken } = response.data;
+      const tokens = unwrapApiData<TokenRefreshResponse>(response.data);
+      const { accessToken, refreshToken: newRefreshToken } = tokens;
 
       // Update storage
       tokenStorage.setTokens(accessToken, newRefreshToken);
@@ -53,7 +55,7 @@ class TokenRefreshManager {
         payload: { accessToken, refreshToken: newRefreshToken },
       });
 
-      return response.data;
+      return tokens;
     } catch (error) {
       // Emit expiry event
       authEvents.emit({ type: AuthEventType.TOKEN_EXPIRED });

@@ -8,16 +8,16 @@ import { cn } from '@/lib/utils';
 const cardVariants = cva('rounded-2xl border transition-all duration-300', {
   variants: {
     variant: {
-      default: 'bg-white border-slate-200 shadow-sm hover:shadow-md',
+      default: 'bg-white border-gray-200/60 shadow-md hover:shadow-lg',
       glass: 'glass-card',
-      outlined: 'border-slate-200 bg-white',
+      outlined: 'border-gray-200 bg-white shadow-sm',
     },
     hover: {
-      true: 'hover:shadow-glass-lg hover:translate-y-[-2px]',
+      true: 'hover:shadow-lg hover:translate-y-[-2px]',
     },
   },
   defaultVariants: {
-    variant: 'glass',
+    variant: 'default',
     hover: true,
   },
 });

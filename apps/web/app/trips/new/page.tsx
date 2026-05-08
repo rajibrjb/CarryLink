@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { unwrapApiData } from "@/lib/api-response";
 import { useRouter } from "next/navigation";
 import { AuthLayout } from "@/components/auth-layout";
 import { PlacesAutocomplete } from "@/components/places-autocomplete";
@@ -55,7 +56,7 @@ export default function NewTripPage() {
         pricePerKg: Number(data.pricePerKg),
       };
       const res = await api.post("/trips", payload);
-      return res.data;
+      return unwrapApiData(res.data);
     },
     onSuccess: (data) => {
       alert('Trip posted successfully!');

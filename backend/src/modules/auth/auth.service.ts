@@ -1,7 +1,7 @@
 // backend/src/modules/auth/auth.service.ts
-import { Injectable, UnauthorizedException, ConflictException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, ConflictException, Inject } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { PrismaService } from '../../core/database/prisma.service';
+import { IUserRepository } from '../users/interfaces/user-repository.interface';
 import { RegisterDto } from './dto/register.dto';
 import { TokenService } from './services/token.service';
 import { UserValidationService } from './services/user-validation.service';
@@ -15,7 +15,8 @@ export interface TokenResponse {
 @Injectable()
 export class AuthService {
   constructor(
-    private prisma: PrismaService,
+    @Inject('IUserRepository')
+    private readonly userRepository: IUserRepository,
     private jwt: JwtService,
     private tokenService: TokenService,
     private userValidation: UserValidationService,
@@ -23,25 +24,21 @@ export class AuthService {
 
   async register(dto: RegisterDto): Promise<TokenResponse> {
     // Check if user already exists
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    const existing = await this.userRepository.findByEmail(dto.email);
 
     if (existing) {
       throw new ConflictException('Email already registered');
     }
 
-    // Hash password
+    // Hash password (business logic stays in service)
     const passwordHash = await bcrypt.hash(dto.password, 12);
 
     // Create user
-    const user = await this.prisma.user.create({
-      data: {
-        email: dto.email,
-        passwordHash,
-        fullName: dto.fullName,
-        phone: dto.phone,
-      },
+    const user = await this.userRepository.create({
+      email: dto.email,
+      passwordHash,
+      fullName: dto.fullName,
+      phone: dto.phone,
     });
 
     // Generate tokens
@@ -49,16 +46,14 @@ export class AuthService {
   }
 
   async login(email: string, password: string): Promise<TokenResponse> {
-    // Find user
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-    });
+    // Find user with password hash
+    const user = await this.userRepository.findForValidation(email);
 
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    // Verify password
+    // Verify password (business logic stays in service)
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       throw new UnauthorizedException('Invalid credentials');

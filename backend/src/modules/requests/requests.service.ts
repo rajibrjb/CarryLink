@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, Inject } from '@nestjs/common';
-import { CreateRequestDto, UpdateRequestDto } from '@carryspace/shared';
+import { CreateRequestDto, UpdateRequestDto, PaginatedResult, RequestSortBy, SortOrder } from '@carryspace/shared';
 import { MatchingService } from '../matching/matching.service';
-import { RequestStatus, TripStatus } from '@prisma/client';
+import { RequestStatus, TripStatus, Request } from '@prisma/client';
 import { IRequestRepository } from './interfaces/request-repository.interface';
 import { PrismaService } from '../../core/database/prisma.service';
 
@@ -24,6 +24,22 @@ export class RequestsService {
     status?: RequestStatus;
   }) {
     return this.requestRepository.findAll(filters);
+  }
+
+  async findAllPaginated(
+    page: number,
+    limit: number,
+    filters?: {
+      pickupCity?: string;
+      dropoffCity?: string;
+      status?: string;
+    },
+    sort?: {
+      sortBy?: RequestSortBy;
+      sortOrder?: SortOrder;
+    }
+  ): Promise<PaginatedResult<Request & { sender: any }>> {
+    return this.requestRepository.findAllPaginated(page, limit, filters, sort);
   }
 
   async findOne(id: string) {

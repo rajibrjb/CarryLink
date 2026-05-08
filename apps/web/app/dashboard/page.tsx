@@ -40,7 +40,7 @@ export default function DashboardPage() {
         variants={containerVariants}
         initial="hidden"
         animate="visible"
-        className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50 py-8"
+        className="min-h-screen bg-slate-50 py-8"
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Page Header */}
@@ -96,7 +96,7 @@ export default function DashboardPage() {
               <UserProfileCard
                 userName={user.fullName || 'User'}
                 userEmail={user.email}
-                avatar={user.avatar}
+                avatar={user.avatarUrl}
                 rating={4.8}
                 reviewCount={24}
                 kycStatus={user.kycStatus as 'VERIFIED' | 'PENDING' | 'REJECTED'}

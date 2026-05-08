@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth';
 import { Navbar } from '@/components/navbar';
+import { KYCReminderBanner } from '@/components/kyc-reminder-banner';
 
 export function AuthLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -45,6 +46,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
       <Navbar />
+      <KYCReminderBanner />
       {children}
     </>
   );

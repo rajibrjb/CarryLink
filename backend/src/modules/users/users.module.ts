@@ -6,6 +6,7 @@ import { DashboardService } from './services/dashboard.service';
 import { UserStatsRepository } from './repositories/user-stats.repository';
 import { UserActivityRepository } from './repositories/user-activity.repository';
 import { UserEarningsRepository } from './repositories/user-earnings.repository';
+import { UserRepository } from './repositories/user.repository';
 
 @Module({
   controllers: [UsersController],
@@ -15,7 +16,8 @@ import { UserEarningsRepository } from './repositories/user-earnings.repository'
     UserStatsRepository,
     UserActivityRepository,
     UserEarningsRepository,
+    { provide: 'IUserRepository', useClass: UserRepository },
   ],
-  exports: [UsersService],
+  exports: [UsersService, 'IUserRepository'],
 })
 export class UsersModule {}

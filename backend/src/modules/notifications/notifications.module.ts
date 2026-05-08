@@ -7,6 +7,7 @@ import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { EmailQueueService } from './email-queue.service';
 import { EmailProcessor } from './email.processor';
+import { NotificationRepository } from './repositories/notification.repository';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { EmailProcessor } from './email.processor';
     NotificationsGateway,
     EmailQueueService,
     EmailProcessor,
+    { provide: 'INotificationRepository', useClass: NotificationRepository },
   ],
   exports: [NotificationsService, NotificationsGateway],
 })

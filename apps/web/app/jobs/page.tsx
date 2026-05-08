@@ -8,6 +8,7 @@ import { useRouter } from 'next/navigation';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { useAuthStore } from '@/store/auth';
 import { AuthLayout } from '@/components/auth-layout';
+import { unwrapApiData } from '@/lib/api-response';
 
 interface Job {
   id: string;
@@ -41,11 +42,11 @@ export default function JobsPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
 
-  const { data: jobs, isLoading } = useQuery({
+  const { data: jobs = [], isLoading } = useQuery<Job[]>({
     queryKey: ['jobs'],
     queryFn: async () => {
       const response = await api.get('/jobs/me');
-      return response.data;
+      return unwrapApiData<Job[]>(response.data);
     },
     enabled: !!user,
   });
@@ -92,9 +93,9 @@ export default function JobsPage() {
           <div className="text-center py-12">
             <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
           </div>
-        ) : jobs && jobs.length > 0 ? (
+        ) : jobs.length > 0 ? (
           <div className="space-y-4">
-            {jobs.map((job: Job) => {
+            {jobs.map((job) => {
               const isTraveler = user?.id === job.travelerId;
               const counterparty = isTraveler ? job.sender : job.traveler;
               const role = isTraveler ? 'Traveler' : 'Sender';
